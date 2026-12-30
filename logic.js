@@ -44,23 +44,81 @@ const reparto = (name, scelte) => {
 };
 
 /* "200 g di farina", "2 uova", "sale q.b." -> riga di ingrediente */
-const ALIAS = { gr: 'g', grammi: 'g', grammo: 'g', chili: 'kg', chilo: 'kg', litro: 'l', litri: 'l', cucchiaio: 'cucchiai', cucchiaino: 'cucchiaini', spicchio: 'spicchi', fetta: 'fette', foglia: 'foglie', rametto: 'rametti', pizzico: 'pizzichi', bustina: 'bustine', scatola: 'scatole' };
+const ALIAS = { gr: 'g', lt: 'l', grammi: 'g', grammo: 'g', chili: 'kg', chilo: 'kg', litro: 'l', litri: 'l', cucchiaio: 'cucchiai', cucchiaino: 'cucchiaini', spicchio: 'spicchi', fetta: 'fette', foglia: 'foglie', rametto: 'rametti', pizzico: 'pizzichi', bustina: 'bustine', scatola: 'scatole' };
 function parseIng(line) {
   let s = line.replace(/^[\s\-•*–]+/, '').trim();
   if (!s) return null;
+  /* "4-5 cucchiai" e "200/250 g" sono intervalli: vale il numero più alto */
+  s = s.replace(/^mezz[ao]\s/i, '1/2 ').replace(/\b(\d+)\s*[-–]\s*(\d+)(?=\s|$)/, '$2').replace(/\b\d{2,}\/(\d{2,})\b/, '$1');
+  if (/\d\s*(g|gr|kg|ml|l)\b/i.test(s)) s = s.replace(/\s*\+\s*q\.?\s?b\.?/i, '');
   if (/\bq\.?\s?b\.?(?=\W|$)/i.test(s)) return { q: 0, u: 'q.b.', n: s.replace(/\bq\.?\s?b\.?/i, '').replace(/^\W+|\W+$/g, '').replace(/^(di |d')/i, '') };
-  s = s.replace('½', '1/2').replace('¼', '1/4').replace('¾', '3/4');
+  s = s.replace(/\s*½/, ' 1/2').replace(/\s*¼/, ' 1/4').replace(/\s*¾/, ' 3/4').trim();
   const m = s.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?|un[oa]?(?=\s))\s*(.*)$/i);
   if (!m) {
     /* quantità in fondo, come in molti siti: "Guanciale 150 g", "Tuorli (medi) 6" */
-    const f = s.match(/^(.*[^\d\s,.\/]):?\s+(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*([a-zà-ù]+)?\.?$/i);
-    if (f) { const x = (f[3] || '').toLowerCase(), u = ALIAS[x] || x; if (!x || UNITA.includes(u)) return { q: num(f[2]), u: u || 'pz', n: f[1].trim() }; }
+    const [, corpo, fine] = s.match(/^(.*?)((?:\s*\([^()]*\))?)$/);
+    const f = corpo.match(/^(.*?\S):?\s+(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*([a-zà-ù]+)?\.?$/i);
+    /* "Farina 00" e "Farina 0" sono nomi, non quantità */
+    if (f && num(f[2])) {
+      const x = (f[3] || '').toLowerCase(), u = ALIAS[x] || x, ok = !x || UNITA.includes(u);
+      return { q: num(f[2]), u: ok ? u || 'pz' : 'pz', n: f[1].trim() + (ok ? '' : ` (${x})`) + fine };
+    }
+    /* "panna 750 ml ben fredda" */
+    const c = s.match(/^(\D+?)\s+(\d+(?:[.,]\d+)?)\s*(g|gr|kg|ml|l)\b\s*(.+)$/i);
+    if (c) return { q: num(c[2]), u: ALIAS[c[3].toLowerCase()] || c[3].toLowerCase(), n: c[1].trim() + ' (' + c[4].replace(/[()]/g, '').trim() + ')' };
     return { q: 0, u: 'q.b.', n: s };
   }
   let q = /^un/i.test(m[1]) ? 1 : num(m[1]), rest = m[2], u = 'pz';
   const w = rest.match(/^([a-zà-ù]+)\.?(?:\s+|$)/i);
   if (w) { const x = w[1].toLowerCase(), y = ALIAS[x] || x; if (UNITA.includes(y) && y !== 'q.b.') { u = y; rest = rest.slice(w[0].length); } }
   return { q, u, n: rest.replace(/^(di |d')/i, '').trim() || s };
+}
+
+/* ---------- ricetta letta dai dati che i siti mettono nella pagina (schema.org) ---------- */
+/* DOMParser non esegue nulla: serve solo a sciogliere &frac12; e a togliere eventuali tag */
+const testo = v => { const d = new DOMParser().parseFromString(String(v ?? '').replace(/<br\s*\/?>|<\/p>|<\/li>/gi, '\n'), 'text/html'); return d.body.textContent.replace(/[^\S\n]+/g, ' ').trim(); };
+const minuti = v => { const m = String(v || '').match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/i); return m ? (+m[1] || 0) * 1440 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+const trovaRicetta = (x, liv = 0) => {
+  if (!x || typeof x !== 'object' || liv > 6) return null;
+  if (Array.isArray(x)) { for (const y of x) { const r = trovaRicetta(y, liv + 1); if (r) return r; } return null; }
+  return [].concat(x['@type'] || []).includes('Recipe') ? x : trovaRicetta(x['@graph'], liv + 1) || trovaRicetta(x.mainEntity, liv + 1);
+};
+const GENERI = [['Dolci', /dolc|dessert|tort|biscott|crostat|gelat|cioccolat/], ['Antipasti', /antipast|stuzzic|finger|aperitiv/], ['Zuppe', /zupp|minestr|vellutat/], ['Primi', /prim[io]|pasta|risott|lasagn|gnocch/], ['Secondi', /second/], ['Contorni', /contorn|insalat|verdur/]];
+/* I numeri che rimandano alle foto ("i semini 1 . Prelevate") crescono in ordine: si tolgono solo quelli */
+const senzaFoto = passi => {
+  let n = 1;
+  return passi.map(p => p.replace(/ (\d{1,2})(?=\s*[.,;:)]|\s+(?:e|ed|poi|quindi|con|fino|per|mentre|ma|a|in)\s)(?!\s+e mezz|[.,]\d)/g, (m, d) => +d === n ? (n++, '') : m).replace(/ +([.,;:])/g, '$1'));
+};
+function daScheda(testi, url) {
+  let r = null;
+  for (const t of testi) { try { r = trovaRicetta(JSON.parse(String(t).replace(/[\u0000-\u001f]+/g, ' '))); } catch (e) { /* scheda scritta male: prova la prossima */ } if (r) break; }
+  if (!r) return null;
+  const passi = [], visita = x => {
+    if (Array.isArray(x)) x.forEach(visita);
+    else if (x && typeof x === 'object') visita(x.itemListElement || x.text || x.name);
+    else if (x) passi.push(...testo(x).split('\n').map(y => y.trim()).filter(y => y.length > 2));
+  };
+  visita(r.recipeInstructions);
+  const resa = [].concat(r.recipeYield ?? []).map(String).join(' '), dose = resa.match(/\d+/), pesata = /\d\s*(g|kg|ml|l|cm)\b/i.test(resa) && !/person|porzion/i.test(resa);
+  const cat = testo([].concat(r.recipeCategory || []).join(' ')).toLowerCase(), g = GENERI.find(([, re]) => re.test(cat)) || GENERI.find(([, re]) => re.test(testo(r.name).toLowerCase()));
+  return {
+    n: testo(r.name), c: /piatt[io] unic/.test(cat) || !g ? 'Piatti unici' : g[0], p: dose && !pesata ? Math.min(99, +dose[0]) : 0,
+    t: minuti(r.totalTime) || minuti(r.prepTime) + minuti(r.cookTime), tag: [],
+    ing: [].concat(r.recipeIngredient || r.ingredients || []).map(i => parseIng(testo(i).replace(/\s+/g, ' '))).filter(i => i && i.n),
+    passi: /giallozafferano/.test(url) ? senzaFoto(passi) : passi, nota: /^https?:\/\/\S+$/.test(url) ? 'Da ' + url : ''
+  };
+}
+const SIGLA = 'RICETTARIO ';
+/* Lo script del Comando rapido: prende solo la scheda della ricetta dalla pagina aperta */
+const SCRIPT = `var s = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map(function (e) { return e.textContent; }).filter(function (t) { return t.indexOf('Recipe') > -1; });
+completion('${SIGLA}' + JSON.stringify({ u: location.href, s: s, t: s.length ? '' : document.body.innerText.slice(0, 20000) }));`;
+function leggiIncollato(txt) {
+  const t = String(txt || '').trim();
+  if (t.startsWith(SIGLA)) try {
+    const d = JSON.parse(t.slice(SIGLA.length)), u = String(d.u || '');
+    return daScheda([].concat(d.s || []), u) || parseRicetta(String(d.t || '') + '\n' + u);
+  } catch (e) { /* incollato a metà: si tratta come testo */ }
+  return parseRicetta(t);
 }
 
 /* Testo copiato da un sito -> bozza di ricetta da controllare prima di salvare */

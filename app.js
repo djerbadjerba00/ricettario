@@ -207,11 +207,19 @@ const F = {
   },
   nuova() {
     reopen = null;
-    open('Aggiungi ricetta', `<button class="opt" data-a="scrivi">${ic('piu')}<span><b>Scrivila tu</b><small>Nome, ingredienti e preparazione</small></span></button><button class="opt" data-a="importa">${ic('libro')}<span><b>Importa da un sito</b><small>Copi il testo della pagina e l'app compila la ricetta</small></span></button>`);
+    open('Aggiungi ricetta', `<button class="opt" data-a="scrivi">${ic('piu')}<span><b>Scrivila tu</b><small>Nome, ingredienti e preparazione</small></span></button><button class="opt" data-a="importa">${ic('libro')}<span><b>Importa da un sito</b><small>GialloZafferano e altri: l'app compila la ricetta</small></span></button>`);
   },
-  importa() {
+  importa(msg) {
     reopen = null;
-    open('Importa da un sito', `<p class="note">Apri la ricetta nel browser, seleziona il testo dal titolo alla fine della preparazione e copialo. Poi incollalo qui.</p><label>Testo della ricetta<textarea id="im" rows="11" placeholder="Pasta alla Norma&#10;Ingredienti per 4 persone&#10;Rigatoni 320 g&#10;Melanzane 2&#10;Preparazione&#10;Lava le melanzane…"></textarea></label><p class="err" id="im-err" role="alert" hidden></p><button class="main" data-a="leggiric">Compila la ricetta</button>`);
+    open('Importa da un sito', `<button class="main" data-a="incollaric">Incolla la ricetta copiata</button><p class="err" id="im-err" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+      <button class="opt" data-a="comando">${ic('libro')}<span><b>Prepara la lettura automatica</b><small>Si fa una volta sola. Poi in Safari bastano due tocchi per copiare la ricetta di GialloZafferano e di molti altri siti</small></span></button>
+      <h3>Senza lettura automatica</h3><p class="note">Copia dalla pagina il testo dal titolo alla fine della preparazione e incollalo qui.</p><label>Testo della ricetta<textarea id="im" rows="7" placeholder="Pasta alla Norma&#10;Ingredienti per 4 persone&#10;Rigatoni 320 g&#10;Preparazione&#10;Lava le melanzane…"></textarea></label><button class="sec" data-a="leggiric">Compila la ricetta</button>`);
+  },
+  comando() {
+    reopen = null;
+    open('Lettura automatica', `<p class="note">Si prepara una volta sola, sull'iPhone, con l'app Comandi Rapidi di Apple.</p><button class="main" data-a="copiascript">Copia il codice</button><p class="err" id="cs-err" role="alert" hidden></p><textarea id="cs" rows="4" readonly hidden aria-label="Codice da copiare">${esc(SCRIPT)}</textarea>
+      <ol class="steps"><li>In Impostazioni cerca "Comandi Rapidi", apri Avanzate e attiva <b>Consenti esecuzione di script</b>.</li><li>Apri Comandi Rapidi e tocca + per crearne uno nuovo.</li><li>Cerca e aggiungi l'azione <b>Esegui JavaScript sulla pagina web</b>. Cancella il testo di esempio e incolla il codice.</li><li>Aggiungi sotto l'azione <b>Copia negli appunti</b>.</li><li>Apri i dettagli del comando, attiva <b>Mostra in Condivisione</b> e tra i tipi lascia solo <b>Pagine web Safari</b>.</li><li>Chiamalo "Copia ricetta" e tocca Fine.</li></ol>
+      <h3>Come si usa</h3><p>In Safari apri la ricetta, tocca Condividi e poi "Copia ricetta". La prima volta consenti l'accesso alla pagina. Torna qui e tocca "Incolla la ricetta copiata".</p><p class="note">Legge solo la pagina che hai aperto tu, una ricetta alla volta. Usala per il tuo ricettario personale: i testi restano dei siti che li pubblicano.</p>`);
   },
   modifica(id, bozza) {
     const r = rec(id) || bozza || { n: U.tab === 'ricette' ? U.q : '', c: 'Primi', p: S.opz.p, t: '', tag: [], ing: [], passi: [] };
@@ -314,11 +322,20 @@ const A = {
   tip() { hideTip = true; draw(); },
   filtro(b) { U.f = b.dataset.v; const x = $('.chips').scrollLeft; draw(); $('.chips').scrollLeft = x; },
   week(b) { U.week = +b.dataset.v; go('settimana'); },
-  nuova: () => { F.p = S.opz.p; U.tab === 'ricette' && U.q ? F.modifica('') : F.nuova(); }, scrivi: () => F.modifica(''), importa: () => F.importa(),
-  leggiric() {
-    const o = parseRicetta($('#im').value), e = $('#im-err');
-    if (!o.ing.length && !o.passi.length) { e.textContent = 'Non trovo ingredienti né preparazione. Copia anche le parole "Ingredienti" e "Preparazione" dalla pagina.'; e.hidden = false; return; }
+  nuova: () => { F.p = S.opz.p; U.tab === 'ricette' && U.q ? F.modifica('') : F.nuova(); }, scrivi: () => F.modifica(''), importa: () => F.importa(''),
+  comando: () => F.comando(),
+  leggiric(b, t = $('#im').value) {
+    const o = leggiIncollato(t), e = $('#im-err');
+    if (!o.ing.length && !o.passi.length) { e.textContent = t.trim() ? 'Nel testo copiato non trovo una ricetta. Copiala di nuovo dalla pagina e riprova.' : 'Non c\'è ancora nulla da leggere: copia prima la ricetta.'; e.hidden = false; e.scrollIntoView({ block: 'center' }); return; }
     o.p = o.p || S.opz.p; F.p = S.opz.p; F.modifica('', o); dirty = true;
+  },
+  async incollaric() {
+    let t; try { t = await navigator.clipboard.readText(); } catch (x) { const e = $('#im-err'); if (e) { e.textContent = 'Non posso leggere gli appunti da solo: tieni premuto nel riquadro qui sotto e scegli Incolla.'; e.hidden = false; $('#im').focus(); } return; }
+    if ($('#im')) A.leggiric(null, t);
+  },
+  async copiascript() {
+    try { await navigator.clipboard.writeText(SCRIPT); toast('Codice copiato'); }
+    catch (x) { $('#cs').hidden = false; $('#cs').select(); const e = $('#cs-err'); e.textContent = 'Copia il codice dal riquadro qui sotto.'; e.hidden = false; }
   }, modifica: b => F.modifica(b.dataset.id),
   ricetta: b => F.ricetta(b.dataset.id, +b.dataset.p || dosi(rec(b.dataset.id))),
   pers(b) { F.p = persone(F.p, +b.dataset.d); reopen(); },
