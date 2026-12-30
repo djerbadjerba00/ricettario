@@ -158,9 +158,9 @@ function somma(dishes, scelte) {
 const compra = o => qty(o.u === 'pz' ? Math.ceil(o.q - .01) : o.q, o.u);
 
 const nuovo = () => ({
-  v: 1, ricette: ESEMPI.map(([n, c, p, t, tag, ing, passi], i) => ({ id: 'es' + i, n, c, p, t, tag: tag.split(', '), ing: ing.map(([q, u, n]) => ({ q, u, n })), passi, fav: false, uso: 0 })),
+  v: 1, ricette: ESEMPI.map(([n, c, p, t, tag, ing, passi], i) => ({ id: 'es' + i, n, c, p, t, tag: tag.split(', '), ing: ing.map(([q, u, n]) => ({ q, u, n })), passi, fav: false, uso: 0, foto: n === 'Tiramisù' ? 'esempio' : '', diario: [] })),
   piano: {}, spesa: { giorni: [], extra: [], fatti: {}, via: {}, q: {}, libere: [] }, scelte: {}, reparti: [],
-  opz: { p: 2, pasti: ['Pranzo', 'Cena'] }, copia: 0
+  opz: { p: 2, pasti: ['Pranzo', 'Cena'], idee: true }, copia: 0
 });
 /* Riporta qualunque file o salvataggio alla forma attesa, scartando ciò che non torna. */
 function sistema(d) {
@@ -172,6 +172,9 @@ function sistema(d) {
   o.ricette = d.ricette.filter(r => r && s(r.n).trim()).map(r => ({
     id: sid(r.id), n: s(r.n), c: PORTATE.includes(r.c) ? r.c : 'Piatti unici', p: int(r.p, 2), t: Math.max(0, +r.t || 0),
     tag: arr(r.tag).map(s).filter(Boolean), passi: arr(r.passi).map(s).filter(Boolean), fav: !!r.fav, uso: +r.uso || 0, ult: +r.ult || 0, nota: s(r.nota),
+    /* chi aveva l'app prima delle foto riceve quella di esempio, una volta sola e solo sulla ricetta di partenza */
+    foto: r.foto === undefined ? r.id === 'es7' && r.n === 'Tiramisù' ? 'esempio' : '' : /^[\w-]{1,40}$/.test(s(r.foto)) ? s(r.foto) : '',
+    diario: arr(r.diario).filter(x => x && s(x.t).trim()).map(x => ({ id: sid(x.id), d: day(s(x.d)) ? s(x.d) : today(), t: s(x.t) })),
     ing: arr(r.ing).filter(i => i && s(i.n)).map(i => ({ q: num(i.q), u: UNITA.includes(i.u) ? i.u : 'pz', n: s(i.n) }))
   }));
   for (const [k, g] of Object.entries(obj(d.piano))) if (day(k)) {
@@ -183,8 +186,62 @@ function sistema(d) {
   o.spesa = { giorni: arr(sp.giorni).filter(day), extra: arr(sp.extra).filter(e => e && s(e.rid)).map(e => ({ id: sid(e.id), rid: s(e.rid), p: int(e.p, 2) })), fatti: flat(sp.fatti, v => +v || 0), via: flat(sp.via, v => +v || 0), q: flat(sp.q, s), libere: arr(sp.libere).filter(l => l && s(l.n)).map(l => ({ id: sid(l.id), n: s(l.n), cat: s(l.cat), ok: !!l.ok })) };
   o.scelte = flat(d.scelte, s); o.reparti = arr(d.reparti).map(s).filter(Boolean);
   const pasti = PASTI.filter(m => arr(op.pasti).includes(m));
-  o.opz = { p: int(op.p, 2), pasti: pasti.length ? pasti : ['Pranzo', 'Cena'] }; o.copia = +d.copia || 0;
+  o.opz = { p: int(op.p, 2), pasti: pasti.length ? pasti : ['Pranzo', 'Cena'], idee: op.idee !== false }; o.copia = +d.copia || 0;
   return o;
 }
 const PASTI = ['Colazione', 'Pranzo', 'Spuntino', 'Cena'];
+
+/* ---------- tempi scritti nei passaggi ---------- */
+const PAROLE_N = { un: 1, "un'": 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, dieci: 10, dodici: 12, quindici: 15, venti: 20, trenta: 30, quaranta: 40, cinquanta: 50 };
+const RT = (() => {
+  const n = "(?:\\d+(?:[.,]\\d+)?|(?:" + Object.keys(PAROLE_N).filter(x => x !== "un'").join('|') + ")(?=\\s)|un['’])", tra = '(?:\\s*(?:-|–|/|o|a|ai)\\s*' + n + ')?';
+  return new RegExp(`(?<![\\wà-ù.,])(?:(mezz['’]?\\s?ora)|(un quarto d['’]\\s?ora)|(tre quarti d['’]\\s?ora)|(${n})${tra}\\s*(or[ae]|h)(?![\\wà-ù])(?:\\s+e\\s+(?:(mezz[ao])|(un quarto)|(${n})\\s*(?:minut[oi]|min\\b)))?|(${n})${tra}\\s*(?:minut[oi]|min\\b))`, 'gi');
+})();
+const nt = x => { const k = x.toLowerCase().replace('’', "'"); return PAROLE_N[k] || num(k); };
+/* pezzi di testo e, dove c'è un tempo, i minuti. Di "25-30 minuti" vale il più basso: si controlla prima, non dopo */
+const tempi = s => {
+  const out = []; let da = 0;
+  for (const m of s.matchAll(RT)) {
+    const t = Math.round(m[1] ? 30 : m[2] ? 15 : m[3] ? 45 : m[4] ? nt(m[4]) * 60 + (m[6] ? 30 : m[7] ? 15 : m[8] ? nt(m[8]) : 0) : nt(m[9]));
+    if (t < 1 || t >= 1440) continue;
+    out.push({ s: s.slice(da, m.index) }, { s: m[0], t }); da = m.index + m[0].length;
+  }
+  return [...out, { s: s.slice(da) }];
+};
+const durata = t => t < 60 ? t + ' min' : Math.floor(t / 60) + ' h' + (t % 60 ? ' ' + t % 60 + ' min' : '');
+
+/* ---------- idee per i pasti ancora vuoti ---------- */
+const BASE = /^(sale|pepe|olio|aglio|acqua|zucchero|farina)\b/;
+const freschi = r => new Map(r.ing.filter(i => i.u !== 'q.b.' && !BASE.test(clean(i.n))).map(i => [ikey(nudo(i.n)), nudo(i.n)]));
+const elenco = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0];
+/* no: { "giorno|pasto": [ricette scartate] }. Ogni ricetta è proposta una volta sola e mai vicino a quando è già in calendario. */
+function idee(S, giorni, spesa, no) {
+  const oggi = today(), out = {}, usate = new Set(), ultima = {}, vicine = new Set();
+  for (const [d, g] of Object.entries(S.piano)) for (const l of Object.values(g)) for (const e of l) if (e.rid) {
+    if (d < oggi && (!ultima[e.rid] || d > ultima[e.rid])) ultima[e.rid] = d;
+    if (d >= addDays(oggi, -6)) vicine.add(e.rid);
+  }
+  const lista = new Set(spesa.map(ikey)), ric = new Map(S.ricette.map(r => [r.id, r]));
+  const settimana = giorni.flatMap(d => Object.values(S.piano[d] || {}).flat()).map(e => ric.get(e.rid)).filter(Boolean).map(r => [r, freschi(r)]);
+  const caso = t => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
+  const passati = id => ultima[id] ? Math.round((kdate(oggi) - kdate(ultima[id])) / 864e5) : 0;
+  let prima = '';
+  for (const d of giorni) for (const m of PASTI) {
+    if (d < oggi || !S.opz.pasti.includes(m)) continue;
+    const gia = S.piano[d]?.[m];
+    if (gia) { prima = ric.get(gia[0].rid)?.c || ''; continue; }
+    const pasto = m === 'Pranzo' || m === 'Cena', c = pasto ? ['Primi', 'Secondi', 'Zuppe', 'Piatti unici'] : ['Dolci'], k = d + '|' + m;
+    const l = S.ricette.filter(r => c.includes(r.c) && !usate.has(r.id) && !vicine.has(r.id)).map(r => {
+      const f = freschi(r), inLista = [...f].filter(([x]) => lista.has(x)).map(x => x[1]), g = passati(r.id);
+      let con = null; if (!inLista.length) for (const [x, y] of settimana) { const q = [...f].filter(([z]) => y.has(z)).map(z => z[1]); if (q.length && (!con || q.length > con.q.length)) con = { n: x.n, q }; }
+      const p = Math.min(3, inLista.length) * 2 + (con ? Math.min(2, con.q.length) : 0) + (g ? Math.min(60, g) / 15 : 1.5) + (r.fav ? 1.5 : 0) - (pasto && r.c === prima ? 2.5 : 0) + (m === 'Pranzo' ? r.c === 'Primi' : r.c !== 'Primi') * .8 + caso(k + r.id);
+      const perche = inLista.length ? `Usa ${elenco(inLista.slice(0, 2))}, già nella spesa` : con ? `In comune con ${con.n}: ${elenco(con.q.slice(0, 2))}` : g >= 14 ? `Non lo fai da ${Math.floor(g / 7)} settimane` : g ? 'Non lo fai da più di una settimana' : r.fav ? 'Tra le tue preferite' : r.t ? `Pronto in ${r.t} minuti` : 'Mai messo in calendario';
+      return { r, p, perche };
+    }).sort((a, b) => b.p - a.p);
+    /* scartate tutte, si ricomincia dalla prima */
+    const via = no[k] || [], x = l.find(y => !via.includes(y.r.id)) || l[0];
+    if (x) { out[k] = { ...x, altre: l.length > 1 }; usate.add(x.r.id); prima = x.r.c; }
+  }
+  return out;
+}
 if (typeof module !== 'undefined') module.exports = {};

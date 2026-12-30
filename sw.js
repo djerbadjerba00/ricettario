@@ -1,6 +1,6 @@
 /* Cambiare VERSIONE a ogni pubblicazione: è ciò che fa arrivare gli aggiornamenti. */
-const VERSIONE = 'ricettario-5';
-const FILES = ['./', 'index.html', 'style.css', 'data.js', 'logic.js', 'app.js', 'manifest.webmanifest',
+const VERSIONE = 'ricettario-6';
+const FILES = ['./', 'index.html', 'style.css', 'data.js', 'logic.js', 'foto.js', 'app.js', 'foto-tiramisu.jpg', 'manifest.webmanifest',
   'fonts/caprasimo.woff2', 'fonts/figtree.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSIONE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
