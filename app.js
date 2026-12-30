@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const KEY = 'ricettario';
-const APP = 6; /* uguale a VERSIONE in sw.js */
+const APP = 7; /* uguale a VERSIONE in sw.js */
 
 /* ---------- dati ---------- */
 let S, saveOk = true, salvati = false, undoState = null;
@@ -98,6 +98,17 @@ const griglia = () => {
   if (!S.ricette.length) return `<div class="empty"><h2>Il ricettario è vuoto</h2><p>Scrivi la prima ricetta: bastano il nome e gli ingredienti.</p><button class="main" data-a="nuova">Scrivi una ricetta</button></div>`;
   return `<div class="empty"><h2>Nessuna ricetta trovata</h2><p>Prova con un ingrediente, oppure aggiungila tu.</p><button class="main" data-a="nuova">${U.q ? 'Crea "' + esc(U.q) + '"' : 'Scrivi una ricetta'}</button></div>`;
 };
+/* ---------- promemoria della copia: al massimo uno al mese e solo se c'è qualcosa da perdere ---------- */
+const MESE = 30 * 864e5, PARTENZA = impronte(nuovo().ricette);
+const novita = () => { const c = nota('copiate', {}); return S.ricette.filter(r => { const i = impronta(r); return i !== c[r.id] && i !== PARTENZA[r.id]; }).length; };
+const nuoveO = n => n === 1 ? '1 ricetta nuova o cambiata' : n + ' ricette nuove o cambiate';
+const copiaFatta = () => { segna('copiate', impronte(S.ricette)); segna('promemoria', { dal: Date.now() }); };
+const promemoria = () => {
+  const n = Date.now() - Math.max(S.copia, nota('promemoria', {}).dal || Date.now()) > MESE ? novita() : 0;
+  if (!n) return '';
+  F.prepara();
+  return `<div class="tip" id="pc"><b>Metti al sicuro le tue ricette</b><p>Hai ${nuoveO(n)}${S.copia ? ' dall\'ultima copia' : ' e nessuna copia'}. Le ricette stanno solo su questo telefono: se lo perdi, lo cambi o cancelli l'app, spariscono.</p><p>La copia è un file con ricette, foto e diario. Tienilo in iCloud Drive o mandalo a una persona di fiducia: se serve, lo ricarichi da Impostazioni e ritrovi tutto.</p><div class="tipb"><button class="sec" data-a="esporta">Salva una copia</button><button data-a="rinvia">Ricordamelo tra un mese</button></div></div>`;
+};
 const proposta = (x, d, m) => x ? `<div class="idea"><button class="dish" data-a="accetta" data-d="${d}" data-m="${m}" data-id="${esc(x.r.id)}" aria-label="Metti ${esc(x.r.n)} a ${m.toLowerCase()}, ${dfmt(d, { weekday: 'long' })}">${tile(x.r)}<span><small>Idea</small><b>${esc(x.r.n)}</b><small>${esc(x.perche)}</small></span>${ic('piu')}</button>${x.altre ? `<button class="gira" data-a="altra" data-d="${d}" data-m="${m}" data-id="${esc(x.r.id)}" aria-label="Un'altra idea per ${m.toLowerCase()}, ${dfmt(d, { weekday: 'long' })}">${ic('gira')}</button>` : ''}</div>` : '';
 const V = {
   ricette() {
@@ -105,7 +116,7 @@ const V = {
     if (U.f && U.f !== '♥' && !cs.includes(U.f) && !tags.includes(U.f)) U.f = '';
     return head('Ricette', `<label class="search">${ic('cerca')}<input id="q" type="search" placeholder="Cerca una ricetta" aria-label="Cerca una ricetta" value="${esc(U.q)}" autocomplete="off" enterkeyhint="search"></label>`,
       `<button class="hb" data-a="aiuto" aria-label="Aiuto e richieste">${ic('aiuto')}</button><button class="hb" data-a="opzioni" aria-label="Impostazioni">${ic('ingr')}</button><button class="hb yel" data-a="nuova" aria-label="Scrivi una ricetta">${ic('piu')}</button>`) +
-      (isIOS && !inApp && !hideTip ? `<div class="tip"><b>Prima installa l'app</b><p>In Safari tocca Condividi, poi "Aggiungi alla schermata Home". Le ricette scritte qui nel browser non passano all'app installata.</p><button data-a="tip">Ho capito</button></div>` : '') +
+      (isIOS && !inApp && !hideTip ? `<div class="tip"><b>Prima installa l'app</b><p>In Safari tocca Condividi, poi "Aggiungi alla schermata Home". Le ricette scritte qui nel browser non passano all'app installata.</p><button data-a="tip">Ho capito</button></div>` : promemoria()) +
       `<div class="chips" role="group" aria-label="Filtra">${[['', 'Tutte'], ['♥', 'Preferite'], ...cs.map(c => [c, c]), ...tags.map(t => [t, cap(t)])].map(([v, t]) => `<button data-a="filtro" data-v="${esc(v)}" aria-pressed="${U.f === v}">${esc(t)}</button>`).join('')}</div><div id="list">${griglia()}</div>`;
   },
   settimana() {
@@ -313,7 +324,7 @@ const F = {
       <h3>Guide</h3><button class="opt" data-a="comando">${ic('libro')}<span><b>Leggere le ricette dai siti</b><small>${nota('guida', []).length ? 'Riprendi la preparazione' : 'GialloZafferano e altri, si prepara una volta'}</small></span></button><button class="opt" data-a="timer">${ic('timer')}<span><b>Timer che suona ad app chiusa</b><small>${timerPronto() ? 'Già preparato' : nota('guida-timer', []).length ? 'Riprendi la preparazione' : 'Si prepara una volta, bastano due minuti'}</small></span></button>
       <details><summary>Mettere l'app nella schermata Home</summary><p>In Safari tocca i tre puntini, Condividi e "Aggiungi alla schermata Home". Lascia attivo "Apri come app web", poi usa sempre l'app dalla sua icona.</p></details>
       <details><summary>Caricare un file di ricette</summary><p>Salva il file ricevuto in File. Nell'app apri Impostazioni, tocca "Carica un file di ricette", scegli il file e poi "Aggiungi alle mie ricette".</p></details>
-      <details><summary>Non perdere le ricette</summary><p>Le ricette sono solo su questo telefono. In Impostazioni tocca "Salva una copia" ogni tanto, e sempre prima di cambiare telefono o rimuovere l'app.</p></details><p class="note">Versione ${APP}</p>`);
+      <details><summary>Non perdere le ricette</summary><p>Le ricette sono solo su questo telefono. Una volta al mese, se ci sono novità, l'app ti ricorda di salvare una copia. Puoi farlo quando vuoi da Impostazioni, con "Salva una copia", e sempre prima di cambiare telefono o rimuovere l'app.</p></details><p class="note">Versione ${APP}</p>`);
   },
   modifica(id, bozza) {
     const r = rec(id) || bozza || { n: U.tab === 'ricette' ? U.q : '', c: 'Primi', p: S.opz.p, t: '', tag: [], ing: [], passi: [] };
@@ -392,6 +403,11 @@ const F = {
     const t = F.imp.ricette.length, n = F.imp.ricette.filter(r => !rec(r.id)).length;
     return `<div class="leave"><p>Il file contiene ${t} ${t === 1 ? 'ricetta' : 'ricette'}${n === t ? '' : n ? `, di cui ${t - n} già presenti` : ', tutte già presenti'}.</p>${n ? `<button class="main" data-a="unisci">Aggiungi alle mie ricette</button><p class="note">Le tue ricette, il calendario e la spesa restano come sono.</p>` : ''}<button class="danger" data-a="ripristina">Sostituisci tutto con questo file</button><p class="note">Cancella ricette, calendario e spesa di adesso: serve per ripristinare una copia.</p></div>`;
   },
+  prepara() {
+    const ids = [...new Set(S.ricette.map(fotoDi).filter(x => x && x !== 'esempio'))], k = ids.join();
+    if (!F.pronte || F.chiave !== k) { F.chiave = k; F.pronte = FOTO.tutte(ids); }
+    return ids;
+  },
   async fotoImp(l) {
     const e = $('#impq'); if (e) e.innerHTML = '<p class="note" role="status">Carico le ricette…</p>';
     const perse = await FOTO.daCopia(F.impFoto, l.map(r => r.foto).filter(Boolean)); F.impFoto = null; close();
@@ -400,11 +416,11 @@ const F = {
   opzioni() {
     reopen = F.opzioni;
     /* le foto si leggono adesso: al tocco su "Salva una copia" la condivisione deve partire subito */
-    const ids = [...new Set(S.ricette.map(fotoDi).filter(x => x && x !== 'esempio'))]; F.pronte = FOTO.tutte(ids);
+    const ids = F.prepara(), nv = novita();
     F.pronte.then(f => { const e = $('#cf'), n = Object.keys(f).length; if (e && n) e.textContent = `${n === 1 ? 'Comprende 1 foto' : `Comprende ${n} foto`}, circa ${it(Math.max(.1, Object.values(f).reduce((s, x) => s + x.length, 0) / 1e6), 1)} MB.`; });
     open('Impostazioni', `<h3>Persone abituali</h3><div class="bar">${step(S.opz.p, 'persopz')}</div><h3>Pasti nel calendario</h3>${PASTI.map(m => `<label class="sw"><input type="checkbox" class="om" value="${m}" ${S.opz.pasti.includes(m) ? 'checked' : ''}><span><b>${m}</b></span></label>`).join('')}
       <h3>Settimana</h3><label class="sw"><input type="checkbox" id="oi" ${S.opz.idee ? 'checked' : ''}><span><b>Mostra idee nei pasti vuoti</b><small>Le aggiungi con un tocco, altrimenti non contano</small></span></label>
-      <h3>Copia delle ricette</h3><p class="note">Ricette, calendario e spesa sono solo su questo telefono. Se rimuovi l'app o cambi telefono si perdono, quindi salva ogni tanto una copia in File o iCloud Drive. ${S.copia ? 'Ultima copia: ' + new Date(S.copia).toLocaleDateString('it-IT') + '.' : 'Non hai ancora salvato una copia.'}</p>
+      <h3>Copia delle ricette</h3><p class="note">Ricette, calendario e spesa sono solo su questo telefono. Se rimuovi l'app o cambi telefono si perdono, quindi salva ogni tanto una copia in File o iCloud Drive. ${S.copia ? 'Ultima copia: ' + new Date(S.copia).toLocaleDateString('it-IT') + '.' : 'Non hai ancora salvato una copia.'}${nv ? ` Da salvare: ${nuoveO(nv)}.` : ''}</p>
       <button class="main" data-a="esporta">Salva una copia</button><p class="note" id="cf"></p>${ids.length ? '<button class="sec" data-a="esporta" data-v="1">Salva una copia senza foto</button>' : ''}<label class="sec file">Carica un file di ricette<input type="file" id="imp" accept=".json,application/json"></label><div id="impq"></div>`);
   }
 };
@@ -537,13 +553,14 @@ const A = {
   async esporta(b) {
     const foto = b.dataset.v ? {} : await F.pronte;
     const r = await invia(new File([JSON.stringify({ ...S, foto }, null, 1)], `ricettario-${today()}.json`, { type: 'application/json' }));
-    if (r) { act(() => { S.copia = Date.now(); }); if (sheet.open && reopen) reopen(); toast(r === 'ok' ? 'Copia salvata' : 'Copia scaricata: controlla nei download'); }
+    if (r) { copiaFatta(); act(() => { S.copia = Date.now(); }); if (sheet.open && reopen) reopen(); toast(r === 'ok' ? 'Copia salvata' : 'Copia scaricata: controlla nei download'); }
   },
+  rinvia() { segna('promemoria', { dal: Date.now() }); draw(); toast('Va bene, te lo ricordo tra un mese'); },
   async unisci() {
     const nuove = F.imp.ricette.filter(r => !rec(r.id)); await F.fotoImp(nuove);
     act(() => { S.ricette.push(...nuove); }, nuove.length === 1 ? 'Aggiunta 1 ricetta' : `Aggiunte ${nuove.length} ricette`);
   },
-  async ripristina() { const d = F.imp; await F.fotoImp(d.ricette); act(() => { S = d; }, 'Copia ripristinata'); },
+  async ripristina() { const d = F.imp; await F.fotoImp(d.ricette); act(() => { S = d; copiaFatta(); }, 'Copia ripristinata'); },
   annulla() { if (!undoState) return; S = sistema(JSON.parse(undoState)); undoState = null; save(); T.hidden = true; draw(); if (sheet.open) reopen ? reopen() : close(); }
 };
 
@@ -605,7 +622,7 @@ document.addEventListener('submit', e => {
 let shown = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== shown) { shown = today(); if (!sheet.open) draw(); } });
 
-S = load(); save(); draw(); riprendi(); conta();
+S = load(); save(); if (!nota('promemoria', {}).dal) segna('promemoria', { dal: Date.now() }); draw(); riprendi(); conta();
 /* le miniature arrivano subito dopo: la prima schermata non le aspetta */
 FOTO.inizia().then(() => {
   if (S.ricette.some(r => fotoDi(r) && r.foto !== 'esempio')) { const y = scrollY; draw(); scrollTo(0, y); if (cuoce && fotoDi(rec(cuoce.id))) reopen(); }

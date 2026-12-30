@@ -210,6 +210,10 @@ const tempi = s => {
 };
 const durata = t => t < 60 ? t + ' min' : Math.floor(t / 60) + ' h' + (t % 60 ? ' ' + t % 60 + ' min' : '');
 
+/* impronta di ciò che si perderebbe: aprire una ricetta o metterla tra le preferite non conta */
+const impronta = r => { let h = 5381; for (const c of JSON.stringify([r.n, r.c, r.p, r.t, r.tag, r.passi, r.nota || '', r.ing.map(i => [i.q, i.u, i.n]), r.foto, r.diario.map(x => [x.d, x.t])])) h = (h * 33 + c.charCodeAt(0)) % 9007199254740; return h; };
+const impronte = l => Object.fromEntries(l.map(r => [r.id, impronta(r)]));
+
 /* ---------- idee per i pasti ancora vuoti ---------- */
 const BASE = /^(sale|pepe|olio|aglio|acqua|zucchero|farina)\b/;
 const freschi = r => new Map(r.ing.filter(i => i.u !== 'q.b.' && !BASE.test(clean(i.n))).map(i => [ikey(nudo(i.n)), nudo(i.n)]));

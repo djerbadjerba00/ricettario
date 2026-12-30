@@ -172,3 +172,4 @@ dialog #conta{position:static;order:-1;margin:0;border-radius:0;flex:none;max-wi
 .idea{display:flex;border:2px dashed var(--line);border-radius:14px}.now .idea{border-color:#8fa3dd}
 .idea .dish{grid-template-columns:46px minmax(0,1fr) 22px;padding:8px 10px;flex:1}.idea .dish>.ic{color:var(--link)}.idea small{line-height:1.25}
 .gira{width:46px;flex:none;display:grid;place-items:center;color:var(--link);border-left:2px dashed var(--line)}.gira .ic{width:20px;height:20px}
+.tip p+p{margin-top:8px}.tipb{display:grid;gap:4px;margin-top:12px}.tipb .sec{background:#14225c;color:#fff;min-height:50px;text-decoration:none}
