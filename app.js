@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const KEY = 'ricettario';
-const APP = 8; /* uguale a VERSIONE in sw.js */
+const APP = 9; /* uguale a VERSIONE in sw.js */
 
 /* ---------- dati ---------- */
 let S, saveOk = true, salvati = false, undoState = null;
@@ -20,7 +20,7 @@ const save = () => {
     if (!saveOk) saveOk = true;
     if (old && old !== now) try { localStorage.setItem(KEY + '-prima', old); } catch (e) { /* la copia di riserva è facoltativa */ }
   } catch (e) {
-    if (saveOk) setTimeout(() => toast('Il telefono non riesce a salvare. Esporta una copia dalle impostazioni.'), 50);
+    if (saveOk) setTimeout(() => toast('Il telefono non riesce a salvare. Salva una copia dalle impostazioni del ricettario.'), 50);
     saveOk = false;
   }
 };
@@ -107,7 +107,7 @@ const promemoria = () => {
   const n = Date.now() - Math.max(S.copia, nota('promemoria', {}).dal || Date.now()) > MESE ? novita() : 0;
   if (!n) return '';
   F.prepara();
-  return `<div class="tip" id="pc"><b>Metti al sicuro le tue ricette</b><p>Hai ${nuoveO(n)}${S.copia ? ' dall\'ultima copia' : ' e nessuna copia'}. Le ricette stanno solo su questo telefono: se lo perdi, lo cambi o cancelli l'app, spariscono.</p><p>La copia è un file con ricette, foto e diario. Tienilo in iCloud Drive o mandalo a una persona di fiducia: se serve, lo ricarichi da Impostazioni e ritrovi tutto.</p><div class="tipb"><button class="sec" data-a="esporta">Salva una copia</button><button data-a="rinvia">Ricordamelo tra un mese</button></div></div>`;
+  return `<div class="tip" id="pc"><b>Metti al sicuro le tue ricette</b><p>Hai ${nuoveO(n)}${S.copia ? ' dall\'ultima copia' : ' e nessuna copia'}. Le ricette stanno solo su questo telefono: se lo perdi, lo cambi o cancelli l'app, spariscono.</p><p>La copia è un file con ricette, foto e diario. Tienilo in iCloud Drive o mandalo a una persona di fiducia: se serve, lo ricarichi dalle impostazioni del ricettario e ritrovi tutto.</p><div class="tipb"><button class="sec" data-a="esporta">Salva una copia</button><button data-a="rinvia">Ricordamelo tra un mese</button></div></div>`;
 };
 const proposta = (x, d, m) => x ? `<div class="idea"><button class="dish" data-a="accetta" data-d="${d}" data-m="${m}" data-id="${esc(x.r.id)}" aria-label="Metti ${esc(x.r.n)} a ${m.toLowerCase()}, ${dfmt(d, { weekday: 'long' })}">${tile(x.r)}<span><small>Idea</small><b>${esc(x.r.n)}</b><small>${esc(x.perche)}</small></span>${ic('piu')}</button>${x.altre ? `<button class="gira" data-a="altra" data-d="${d}" data-m="${m}" data-id="${esc(x.r.id)}" aria-label="Un'altra idea per ${m.toLowerCase()}, ${dfmt(d, { weekday: 'long' })}">${ic('gira')}</button>` : ''}</div>` : '';
 const V = {
@@ -215,9 +215,9 @@ const nota = (k, v) => { try { const x = JSON.parse(localStorage.getItem(KEY + '
 const segna = (k, v) => { try { localStorage.setItem(KEY + '-' + k, JSON.stringify(v)); } catch (e) { /* facoltativo */ } };
 const TIPI = ['Qualcosa non va', 'Vorrei una novità', 'Ho una domanda'];
 const PASSI = [
-  ['Consenti gli script', 'Apri Impostazioni di iPhone, cerca "Comandi Rapidi", tocca Avanzate e attiva "Consenti esecuzione di script".'],
-  ['Crea il comando', 'Apri l\'app Comandi Rapidi e tocca +. Cerca l\'azione "Esegui JavaScript sulla pagina web" e aggiungila.'],
-  ['Incolla il codice', 'Copia il codice da qui. In Comandi Rapidi cancella il testo di esempio dentro l\'azione e incolla.'],
+  ['Consenti gli script', 'Apri le Impostazioni dell\'iPhone, scorri fino in fondo e tocca App, poi Comandi, poi Avanzate. Attiva "Consenti esecuzione di script". Se non vedi la voce App, cerca Comandi direttamente nell\'elenco. Le voci sotto Accessibilità sono un\'altra cosa.'],
+  ['Crea il comando', 'Apri l\'app Comandi e tocca +. Cerca l\'azione "Esegui JavaScript sulla pagina web" e aggiungila.'],
+  ['Incolla il codice', 'Copia il codice da qui. In Comandi cancella il testo di esempio dentro l\'azione e incolla.'],
   ['Aggiungi la copia', 'Sotto, aggiungi una seconda azione: "Copia negli appunti".'],
   ['Mostralo in Safari', 'Apri i dettagli del comando e attiva "Mostra in Condivisione". Tra i tipi lascia solo "Pagine web Safari".'],
   ['Dagli un nome', 'Chiamalo "Copia ricetta" e tocca Fine.'],
@@ -225,11 +225,12 @@ const PASSI = [
 ];
 const TIMER = 'Timer ricetta';
 const PASSI_T = [
-  ['Crea il comando', 'Apri l\'app Comandi Rapidi e tocca +. Cerca l\'azione "Avvia timer", quella di Orologio, e aggiungila.'],
+  ['Crea il comando', 'Apri l\'app Comandi e tocca +. Cerca l\'azione "Avvia timer", quella di Orologio, e aggiungila.'],
   ['Fagli usare i minuti della ricetta', 'Nell\'azione tocca il numero della durata, cancellalo e scegli la variabile "Input comando rapido". L\'unità deve restare "minuti".'],
   ['Dagli un nome', `Chiamalo "${TIMER}", scritto proprio così, e tocca Fine.`],
   ['Provalo', 'Tocca il pulsante qui sotto: deve partire un timer di 1 minuto. Se l\'iPhone chiede il permesso, consenti.']
 ];
+const TROVA = `<div class="leave"><b>Prima trova l'app Comandi</b><p>È l'app gratuita di Apple, chiamata anche Comandi Rapidi. Dalla schermata Home scorri verso il basso e cerca "Comandi". Se non c'è, scaricala dall'App Store: lo sviluppatore deve essere Apple.</p><a class="sec" href="https://apps.apple.com/it/app/comandi/id1462947752" target="_blank" rel="noopener noreferrer">Apri Comandi nell'App Store</a></div>`;
 const guida = (k, passi, extra) => {
   const f = nota(k, []), n = passi.filter((x, i) => f.includes(i)).length;
   return `<p class="count in" aria-live="polite">${n === passi.length ? 'Preparazione completata' : `${n} di ${passi.length} fatti`}</p>` +
@@ -294,7 +295,7 @@ const F = {
   },
   nuova() {
     reopen = null;
-    open('Aggiungi ricetta', `<button class="opt" data-a="scrivi">${ic('piu')}<span><b>Scrivila tu</b><small>Nome, ingredienti e preparazione</small></span></button><button class="opt" data-a="importa">${ic('libro')}<span><b>Importa da un sito</b><small>GialloZafferano e altri: l'app compila la ricetta</small></span></button>`);
+    open('Aggiungi ricetta', `<button class="opt" data-a="scrivi">${ic('piu')}<span><b>Scrivila tu</b><small>Nome, ingredienti e preparazione</small></span></button><button class="opt" data-a="importa">${ic('libro')}<span><b>Importa da un sito</b><small>GialloZafferano e altri: l'app compila la ricetta</small></span></button><button class="opt" data-a="carica">${ic('borsa')}<span><b>Carica un file di ricette</b><small>Un file ricevuto, per esempio su WhatsApp</small></span></button>`);
   },
   importa(msg) {
     reopen = null;
@@ -304,13 +305,13 @@ const F = {
   },
   comando() {
     reopen = F.comando;
-    open('Lettura automatica', `<p class="note">Si prepara una volta sola, con l'app Comandi Rapidi di Apple. Spunta ogni passaggio quando l'hai fatto: se cambi app, qui ritrovi il punto.</p>${guida('guida', PASSI, { 2: `<button class="main" data-a="copiascript">Copia il codice</button><p class="err" id="cs-err" role="alert" hidden></p><textarea id="cs" rows="4" readonly hidden aria-label="Codice da copiare">${esc(SCRIPT)}</textarea>` })}
+    open('Lettura automatica', `<p class="note">Si prepara una volta sola, con l'app Comandi di Apple. Serve solo per copiare le ricette dai siti: per caricare un file ricevuto non occorre.</p><button class="sec" data-a="carica">Devo solo caricare un file</button>${TROVA}<p class="note">Spunta ogni passaggio quando l'hai fatto: se cambi app, qui ritrovi il punto.</p>${guida('guida', PASSI, { 2: `<button class="main" data-a="copiascript">Copia il codice</button><p class="err" id="cs-err" role="alert" hidden></p><textarea id="cs" rows="4" readonly hidden aria-label="Codice da copiare">${esc(SCRIPT)}</textarea>` })}
       <h3>Ogni volta che trovi una ricetta</h3><p>In Safari tocca Condividi e poi "Copia ricetta". Torna qui, tocca + e "Importa da un sito", poi "Incolla la ricetta copiata".</p><button class="sec" data-a="importa">Incolla una ricetta adesso</button><button class="sec" data-a="aiuto">Non riesco, chiedo aiuto</button>
       <p class="note">Legge solo la pagina che hai aperto tu. Usala per il tuo ricettario personale: i testi restano dei siti che li pubblicano.</p>`);
   },
   timer() {
     reopen = F.timer;
-    open('Timer dell\'iPhone', `<p class="note">Si prepara una volta sola, con l'app Comandi Rapidi di Apple. Poi dai passaggi di una ricetta parte il timer di Orologio, già impostato: suona anche se chiudi il Ricettario.</p>${guida('guida-timer', PASSI_T, { 3: '<button class="main" data-a="provatimer">Prova con 1 minuto</button>' })}
+    open('Timer dell\'iPhone', `<p class="note">Si prepara una volta sola, con l'app Comandi di Apple. Poi dai passaggi di una ricetta parte il timer di Orologio, già impostato: suona anche se chiudi il Ricettario.</p>${TROVA}${guida('guida-timer', PASSI_T, { 3: '<button class="main" data-a="provatimer">Prova con 1 minuto</button>' })}
       <h3>Mentre cucini</h3><p>Nella preparazione tocca un tempo, per esempio "35 minuti", poi "Avvia sull'iPhone". Quando torni nel Ricettario ritrovi la ricetta allo stesso punto.</p>${F.torna && rec(F.torna) ? `<button class="sec" data-a="ricetta" data-id="${esc(F.torna)}" data-p="${F.p}">Torna alla ricetta</button>` : ''}`);
   },
   /* la richiesta parte da WhatsApp o da Condividi: l'app non contiene recapiti e non invia nulla da sola */
@@ -323,8 +324,8 @@ const F = {
       <p class="note">Il messaggio parte solo quando premi Invia nella chat. Contiene il testo che hai scritto e la versione dell'app, nient'altro.</p>
       <h3>Guide</h3><button class="opt" data-a="comando">${ic('libro')}<span><b>Leggere le ricette dai siti</b><small>${nota('guida', []).length ? 'Riprendi la preparazione' : 'GialloZafferano e altri, si prepara una volta'}</small></span></button><button class="opt" data-a="timer">${ic('timer')}<span><b>Timer che suona ad app chiusa</b><small>${timerPronto() ? 'Già preparato' : nota('guida-timer', []).length ? 'Riprendi la preparazione' : 'Si prepara una volta, bastano due minuti'}</small></span></button>
       <details><summary>Mettere l'app nella schermata Home</summary><p>In Safari tocca i tre puntini, Condividi e "Aggiungi alla schermata Home". Lascia attivo "Apri come app web", poi usa sempre l'app dalla sua icona.</p></details>
-      <details><summary>Caricare un file di ricette</summary><p>Salva il file ricevuto in File. Nell'app apri Impostazioni, tocca "Carica un file di ricette", scegli il file e poi "Aggiungi alle mie ricette".</p></details>
-      <details><summary>Non perdere le ricette</summary><p>Le ricette sono solo su questo telefono. Una volta al mese, se ci sono novità, l'app ti ricorda di salvare una copia. Puoi farlo quando vuoi da Impostazioni, con "Salva una copia", e sempre prima di cambiare telefono o rimuovere l'app.</p></details><p class="note">Versione ${APP}</p>`);
+      <details><summary>Caricare un file di ricette</summary><p>Salva in File il file ricevuto. Poi, qui nel ricettario, tocca il pulsante sotto e "Carica un file di ricette", scegli il file e infine "Aggiungi alle mie ricette". Non servono l'app Comandi né le Impostazioni dell'iPhone.</p><button class="sec" data-a="carica">Vai a Carica un file</button></details>
+      <details><summary>Non perdere le ricette</summary><p>Le ricette sono solo su questo telefono. Una volta al mese, se ci sono novità, l'app ti ricorda di salvare una copia. Puoi farlo quando vuoi dalle impostazioni del ricettario, con "Salva una copia", e sempre prima di cambiare telefono o rimuovere l'app.</p></details><p class="note">Versione ${APP}</p>`);
   },
   modifica(id, bozza) {
     const r = rec(id) || bozza || { n: U.tab === 'ricette' ? U.q : '', c: 'Primi', p: S.opz.p, t: '', tag: [], ing: [], passi: [] };
@@ -418,7 +419,7 @@ const F = {
     /* le foto si leggono adesso: al tocco su "Salva una copia" la condivisione deve partire subito */
     const ids = F.prepara(), nv = novita();
     F.pronte.then(f => { const e = $('#cf'), n = Object.keys(f).length; if (e && n) e.textContent = `${n === 1 ? 'Comprende 1 foto' : `Comprende ${n} foto`}, circa ${it(Math.max(.1, Object.values(f).reduce((s, x) => s + x.length, 0) / 1e6), 1)} MB.`; });
-    open('Impostazioni', `<h3>Persone abituali</h3><div class="bar">${step(S.opz.p, 'persopz')}</div><h3>Pasti nel calendario</h3>${PASTI.map(m => `<label class="sw"><input type="checkbox" class="om" value="${m}" ${S.opz.pasti.includes(m) ? 'checked' : ''}><span><b>${m}</b></span></label>`).join('')}
+    open('Impostazioni del ricettario', `<h3>Persone abituali</h3><div class="bar">${step(S.opz.p, 'persopz')}</div><h3>Pasti nel calendario</h3>${PASTI.map(m => `<label class="sw"><input type="checkbox" class="om" value="${m}" ${S.opz.pasti.includes(m) ? 'checked' : ''}><span><b>${m}</b></span></label>`).join('')}
       <h3>Settimana</h3><label class="sw"><input type="checkbox" id="oi" ${S.opz.idee ? 'checked' : ''}><span><b>Mostra idee nei pasti vuoti</b><small>Le aggiungi con un tocco, altrimenti non contano</small></span></label>
       <h3>Copia delle ricette</h3><p class="note">Ricette, calendario e spesa sono solo su questo telefono. Se rimuovi l'app o cambi telefono si perdono, quindi salva ogni tanto una copia in File o iCloud Drive. ${S.copia ? 'Ultima copia: ' + new Date(S.copia).toLocaleDateString('it-IT') + '.' : 'Non hai ancora salvato una copia.'}${nv ? ` Da salvare: ${nuoveO(nv)}.` : ''}</p>
       <button class="main" data-a="esporta">Salva una copia</button><p class="note" id="cf"></p>${ids.length ? '<button class="sec" data-a="esporta" data-v="1">Salva una copia senza foto</button>' : ''}<label class="sec file">Carica un file di ricette<input type="file" id="imp" accept=".json,application/json"></label><div id="impq"></div>`);
@@ -442,7 +443,7 @@ const A = {
   filtro(b) { U.f = b.dataset.v; const x = $('.chips').scrollLeft; draw(); $('.chips').scrollLeft = x; },
   week(b) { U.week = +b.dataset.v; go('settimana'); },
   nuova: () => { F.p = S.opz.p; U.tab === 'ricette' && U.q ? F.modifica('') : F.nuova(); }, scrivi: () => F.modifica(''), importa: () => F.importa(''),
-  comando: () => F.comando(), aiuto: () => F.aiuto(),
+  carica() { F.opzioni(); const e = $('.file:has(#imp)', sheet); e.scrollIntoView({ block: 'center' }); $('#imp').focus({ preventScroll: true }); }, comando: () => F.comando(), aiuto: () => F.aiuto(),
   passo(b) { const { k } = b.dataset, i = +b.dataset.i, f = nota(k, []); segna(k, f.includes(i) ? f.filter(x => x !== i) : [...f, i]); reopen(); },
   timer: () => { F.torna = ''; F.timer(); }, provatimer: () => timerIphone(1),
   tempo(b) {
