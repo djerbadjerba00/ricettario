@@ -180,3 +180,5 @@ a.sec{color:inherit;text-decoration:none;width:100%;margin-top:10px}details .sec
 .chips.in button .ic{width:16px;height:16px}.chips .on{background:var(--giallo);color:#14225c}.chips .txtb{background:none;color:var(--link);padding:0 8px}
 #cr .chips.in{padding-top:10px}
 .combo{margin-top:14px;padding:12px 14px 14px;border-radius:16px;background:var(--alt)}.combo h3{margin:0 0 6px}.combo .main,.combo .sec{width:100%;margin-top:8px}.combo .sec{background:var(--bg)}.combo .sec .ic{width:18px;height:18px}
+#del{margin-bottom:12px}.sb>.danger{margin-top:26px}
+.leave button.sec{background:var(--bg)}

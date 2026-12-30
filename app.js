@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const KEY = 'ricettario';
-const APP = 10; /* uguale a VERSIONE in sw.js */
+const APP = 11; /* uguale a VERSIONE in sw.js */
 
 /* ---------- dati ---------- */
 let S, saveOk = true, salvati = false, undoState = null;
@@ -289,6 +289,8 @@ const richiesta = () => {
   if (!t) { const e = $('#rq-err'); e.textContent = 'Scrivi prima la tua richiesta.'; e.hidden = false; $('#rq').focus(); return ''; }
   return `Ricettario: ${TIPI[nota('richiesta', { k: 0 }).k] || TIPI[0]}\n\n${t}\n\n(versione ${APP})`;
 };
+/* due tocchi in due punti diversi: il primo apre la domanda, il secondo elimina */
+const cestina = r => `<button type="button" class="danger" data-a="chiedi">${ic('cest')}Elimina ricetta</button><div class="leave" id="del" role="alertdialog" aria-label="Conferma eliminazione" hidden><p>Vuoi eliminare <b>${esc(r.n)}</b>? Spariscono anche foto e diario. Se è in calendario, resta solo il nome.</p><button type="button" class="sec" data-a="tieni">No, tienila</button><button type="button" class="danger fill" data-a="elimina" data-id="${esc(r.id)}">Sì, elimina la ricetta</button></div>`;
 const F = {
   ricetta(id, p) {
     const r = rec(id); if (!r) return close();
@@ -301,7 +303,7 @@ const F = {
       <h3>Ingredienti</h3><ul class="ings">${r.ing.map(i => `<li><span>${esc(cap(i.n))}</span><b>${esc(qty(i.q * F.p / r.p, i.u))}</b></li>`).join('') || '<li>Nessun ingrediente</li>'}</ul>
       ${r.passi.length ? `<h3>Preparazione</h3><ol class="steps">${r.passi.map(s => `<li>${passo(s)}</li>`).join('')}</ol>` : ''}${r.nota ? `<h3>Note</h3><p class="note">${esc(r.nota)}</p>` : ''}
       <h3>Diario delle prove</h3><form id="dp"><label>${bz.e ? 'Correggi la nota' : 'Com\'è venuta? Cosa cambieresti?'}<textarea id="dt" rows="2" placeholder="La prossima volta meno zucchero">${esc(bz.t)}</textarea></label><button class="sec">${bz.e ? 'Salva la correzione' : 'Aggiungi al diario'}</button></form>
-      ${dia.map(x => `<div class="dia"><button data-a="correggi" data-id="${esc(id)}" data-x="${esc(x.id)}" aria-label="Correggi la nota del ${dfmt(x.d, GIORNO)}"><small>${dfmt(x.d, GIORNO)}</small>${esc(x.t)}</button><button data-a="viaprova" data-id="${esc(id)}" data-x="${esc(x.id)}" aria-label="Togli la nota del ${dfmt(x.d, GIORNO)}">${ic('chiudi')}</button></div>`).join('')}`);
+      ${dia.map(x => `<div class="dia"><button data-a="correggi" data-id="${esc(id)}" data-x="${esc(x.id)}" aria-label="Correggi la nota del ${dfmt(x.d, GIORNO)}"><small>${dfmt(x.d, GIORNO)}</small>${esc(x.t)}</button><button data-a="viaprova" data-id="${esc(id)}" data-x="${esc(x.id)}" aria-label="Togli la nota del ${dfmt(x.d, GIORNO)}">${ic('chiudi')}</button></div>`).join('')}${cestina(r)}`);
     inCucina(id, F.p); if (ft) mostraFoto(ft);
   },
   nuova() {
@@ -353,7 +355,7 @@ const F = {
       <label>Note<textarea id="e-o" rows="2">${esc(r.nota || '')}</textarea></label>
       <div class="leave" hidden><p>Vuoi uscire senza salvare?</p><button type="button" class="danger" data-a="esci">Esci senza salvare</button></div>
       <div class="foot"><button class="main">Salva ricetta</button></div>
-      ${id ? `<button type="button" class="danger" data-a="elimina" data-id="${esc(id)}">Elimina ricetta</button>` : ''}</form>`, 'full');
+      ${id ? cestina(r) : ''}</form>`, 'full');
   },
   riga: i => `<div class="ri"><input class="iq" inputmode="decimal" aria-label="Quantità" placeholder="Q.tà" value="${i && i.q ? esc(it(i.q, 3)) : ''}"><select class="iu" aria-label="Unità">${UNITA.map(u => `<option ${(i ? i.u : 'g') === u ? 'selected' : ''}>${u}</option>`).join('')}</select><input class="in" aria-label="Ingrediente" placeholder="Ingrediente" value="${i ? esc(i.n) : ''}" autocomplete="off"><button type="button" data-a="viaing" aria-label="Togli ingrediente">${ic('chiudi')}</button></div>`,
   salva() {
@@ -547,6 +549,8 @@ const A = {
   persmeal(b) { act(() => { const { e } = entry(b.dataset.id); e.p = persone(e.p, +b.dataset.d); }); reopen(); },
   persextra(b) { act(() => { const e = S.spesa.extra.find(x => x.id === b.dataset.id); e.p = persone(e.p, +b.dataset.d); }); reopen(); },
   fav(b) { act(() => { const r = rec(b.dataset.id); r.fav = !r.fav; }); reopen(); },
+  chiedi(b) { b.hidden = true; const d = $('#del'); d.hidden = false; d.scrollIntoView({ block: 'center' }); $('[data-a=tieni]', d).focus({ preventScroll: true }); },
+  tieni() { $('#del').hidden = true; $('[data-a=chiedi]').hidden = false; },
   elimina(b) { const r = rec(b.dataset.id); close(); act(() => { S.ricette.splice(S.ricette.indexOf(r), 1); S.spesa.extra = S.spesa.extra.filter(e => e.rid !== r.id); }, 'Ricetta eliminata'); },
   piuing() { $('#e-i').insertAdjacentHTML('beforeend', F.riga(null)); $('.ri:last-child .iq').focus(); dirty = true; },
   viaing(b) { b.closest('.ri').remove(); dirty = true; },
