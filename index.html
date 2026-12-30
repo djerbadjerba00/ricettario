@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ricettario</title>
+<meta name="claude:search" content="App ricettario per telefono in italiano: ricette da cercare e modificare, calendario dei pasti per questa settimana e la prossima, lista della spesa divisa per categorie. Grafica blu e giallo ispirata alle piastrelle di maiolica. Detta anche ricettario, menu settimanale, meal planner.">
+<meta name="description" content="Ricette, calendario dei pasti e spesa.">
+<meta name="theme-color" content="#1d3b9e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ricettario">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"><p class="boot" id="boot">Apro il ricettario…</p></div>
+<nav id="tabs" aria-label="Sezioni" hidden></nav>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="update" hidden><span>C'è una versione nuova dell'app.</span><button id="update-go">Aggiorna</button></div>
+<script>
+/* Se l'app non parte, mai una schermata bianca. */
+window.addEventListener('error', function (e) {
+  var b = document.getElementById('boot');
+  if (b) b.textContent = 'L\'app non è partita. Chiudila e riaprila; se succede ancora, aggiorna iOS. Dettaglio: ' + (e.message || 'file non caricato');
+}, true);
+</script>
+<script src="data.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
