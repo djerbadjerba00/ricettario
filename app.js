@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const KEY = 'ricettario';
-const APP = 7; /* uguale a VERSIONE in sw.js */
+const APP = 8; /* uguale a VERSIONE in sw.js */
 
 /* ---------- dati ---------- */
 let S, saveOk = true, salvati = false, undoState = null;
@@ -622,6 +622,8 @@ document.addEventListener('submit', e => {
 let shown = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== shown) { shown = today(); if (!sheet.open) draw(); } });
 
+/* si parte sempre dall'alto, dove compaiono gli avvisi */
+history.scrollRestoration = 'manual';
 S = load(); save(); if (!nota('promemoria', {}).dal) segna('promemoria', { dal: Date.now() }); draw(); riprendi(); conta();
 /* le miniature arrivano subito dopo: la prima schermata non le aspetta */
 FOTO.inizia().then(() => {
