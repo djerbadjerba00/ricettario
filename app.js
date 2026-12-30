@@ -285,11 +285,16 @@ const F = {
     const s = monday(today()), ws = [...new Set(Object.keys(S.piano).filter(d => d < s).map(monday))].sort().reverse(); reopen = null;
     open('Settimane passate', ws.map(w => `<h3>${dfmt(w, { day: 'numeric', month: 'long' })} - ${dfmt(addDays(w, 6), { day: 'numeric', month: 'long' })}</h3><ul class="ings">${weekOf(w).flatMap(d => PASTI.flatMap(m => (S.piano[d]?.[m] || []).map(e => `<li><span>${esc(e.n)}</span><small>${dfmt(d, { weekday: 'short' })}, ${m.toLowerCase()}</small></li>`))).join('')}</ul>`).join('') || '<p class="note">Qui troverai i menu delle settimane già passate.</p>');
   },
+  /* file scelto: aggiungere è sicuro, sostituire cancella ciò che c'è */
+  esito() {
+    const t = F.imp.ricette.length, n = F.imp.ricette.filter(r => !rec(r.id)).length;
+    return `<div class="leave"><p>Il file contiene ${t} ${t === 1 ? 'ricetta' : 'ricette'}${n === t ? '' : n ? `, di cui ${t - n} già presenti` : ', tutte già presenti'}.</p>${n ? `<button class="main" data-a="unisci">Aggiungi alle mie ricette</button><p class="note">Le tue ricette, il calendario e la spesa restano come sono.</p>` : ''}<button class="danger" data-a="ripristina">Sostituisci tutto con questo file</button><p class="note">Cancella ricette, calendario e spesa di adesso: serve per ripristinare una copia.</p></div>`;
+  },
   opzioni() {
     reopen = F.opzioni;
     open('Impostazioni', `<h3>Persone abituali</h3><div class="bar">${step(S.opz.p, 'persopz')}</div><h3>Pasti nel calendario</h3>${PASTI.map(m => `<label class="sw"><input type="checkbox" class="om" value="${m}" ${S.opz.pasti.includes(m) ? 'checked' : ''}><span><b>${m}</b></span></label>`).join('')}
       <h3>Copia delle ricette</h3><p class="note">Ricette, calendario e spesa sono solo su questo telefono. Se rimuovi l'app o cambi telefono si perdono, quindi salva ogni tanto una copia in File o iCloud Drive. ${S.copia ? 'Ultima copia: ' + new Date(S.copia).toLocaleDateString('it-IT') + '.' : 'Non hai ancora salvato una copia.'}</p>
-      <button class="main" data-a="esporta">Salva una copia</button><label class="sec file">Ripristina da una copia<input type="file" id="imp" accept=".json,application/json"></label><div id="impq"></div>`);
+      <button class="main" data-a="esporta">Salva una copia</button><label class="sec file">Carica un file di ricette<input type="file" id="imp" accept=".json,application/json"></label><div id="impq"></div>`);
   }
 };
 
@@ -374,6 +379,10 @@ const A = {
     const r = await invia(new File([JSON.stringify(S, null, 1)], `ricettario-${today()}.json`, { type: 'application/json' }));
     if (r) { act(() => { S.copia = Date.now(); }); if (sheet.open && reopen) reopen(); toast(r === 'ok' ? 'Copia salvata' : 'Copia scaricata: controlla nei download'); }
   },
+  unisci() {
+    const nuove = F.imp.ricette.filter(r => !rec(r.id)); close();
+    act(() => { S.ricette.push(...nuove); }, nuove.length === 1 ? 'Aggiunta 1 ricetta' : `Aggiunte ${nuove.length} ricette`);
+  },
   ripristina() { const d = F.imp; close(); act(() => { S = d; }, 'Copia ripristinata'); },
   annulla() { if (!undoState) return; S = sistema(JSON.parse(undoState)); undoState = null; save(); T.hidden = true; draw(); if (sheet.open) reopen ? reopen() : close(); }
 };
@@ -395,7 +404,7 @@ document.addEventListener('change', async e => {
   }
   if (t.id === 'v-c') $('#v-nl').hidden = t.value !== '+';
   if (t.id === 'imp' && t.files[0]) {
-    try { F.imp = sistema(JSON.parse(await t.files[0].text())); $('#impq').innerHTML = `<div class="leave"><p>La copia contiene ${F.imp.ricette.length} ricette e sostituisce tutto quello che c'è ora.</p><button class="danger fill" data-a="ripristina">Sostituisci con la copia</button></div>`; $('#impq').scrollIntoView(); }
+    try { F.imp = sistema(JSON.parse(await t.files[0].text())); $('#impq').innerHTML = F.esito(); $('#impq').scrollIntoView(); }
     catch (x) { toast('Questo file non è una copia del ricettario.'); }
     t.value = '';
   }

@@ -31,9 +31,11 @@ const clean = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u03
 /* cipolla/cipolle, limone/limoni, zucca/zucche diventano la stessa voce */
 const stem = w => w.length < 4 || w === 'pesce' ? w : w.replace(/[aeiou]+$/, '').replace(/([cg])h$/, '$1');
 const ikey = n => clean(n).split(' ').map(stem).join(' ');
+/* "burro (base)" e "burro (crema)" nella spesa sono lo stesso burro */
+const nudo = n => n.replace(/\s*\([^()]*\)/g, '').trim().replace(/^(burro(?: salato)?) (freddo|morbido|fuso|sciolto|a cubetti)$/i, '$1') || n;
 const LESSICO = Object.entries(PAROLE).flatMap(([c, l]) => l.split(',').map(p => [' ' + ikey(p) + ' ', c])).sort((a, b) => b[0].length - a[0].length);
 const reparto = (name, scelte) => {
-  const k = ikey(name);
+  const k = ikey(nudo(name));
   if (scelte && scelte[k]) return scelte[k];
   const s = ' ' + k + ' ';
   if (/ surgelat /.test(s)) return 'Surgelati';
@@ -85,8 +87,8 @@ function parseRicetta(txt) {
 function somma(dishes, scelte) {
   const map = new Map();
   for (const { r, p } of dishes) for (const i of r.ing) {
-    const fam = { kg: 'g', l: 'ml' }[i.u] || i.u, k = ikey(i.n) + '|' + fam;
-    if (!map.has(k)) map.set(k, { k, n: i.n, u: fam, q: 0, da: new Set(), cat: reparto(i.n, scelte) });
+    const fam = { kg: 'g', l: 'ml' }[i.u] || i.u, n = nudo(i.n), k = ikey(n) + '|' + fam;
+    if (!map.has(k)) map.set(k, { k, n, u: fam, q: 0, da: new Set(), cat: reparto(i.n, scelte) });
     const o = map.get(k);
     o.q += i.q * (i.u !== fam ? 1000 : 1) * p / r.p;
     o.da.add(r.n);
