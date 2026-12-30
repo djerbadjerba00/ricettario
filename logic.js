@@ -210,6 +210,39 @@ const tempi = s => {
 };
 const durata = t => t < 60 ? t + ' min' : Math.floor(t / 60) + ' h' + (t % 60 ? ' ' + t % 60 + ' min' : '');
 
+/* ---------- prodotti da usare: quali ricette, da sole o insieme, li consumano ---------- */
+const GRUPPI = Object.fromEntries(Object.entries({
+  uova: 'tuorli,albumi,albume,tuorlo', pasta: 'spaghetti,penne,rigatoni,fusilli,linguine,bucatini,tagliatelle,ditalini,orecchiette,farfalle,paccheri',
+  pesce: 'orata,branzino,salmone,merluzzo,gamberi,calamari,polpo,seppia,cozze,vongole,alici,sgombro,trota,platessa,sogliola',
+  carne: 'pollo,tacchino,manzo,vitello,maiale,agnello,coniglio,macinato,salsiccia,bistecca,hamburger',
+  formaggio: 'mozzarella,parmigiano,grana,pecorino,ricotta,mascarpone,gorgonzola,fontina,scamorza,provola,stracchino,feta,philadelphia'
+}).map(([k, v]) => [ikey(k), v.split(',').map(ikey)]));
+const usa = (ingr, prod) => {
+  const p = ikey(prod), i = ' ' + ikey(nudo(ingr)) + ' '; if (!p) return false;
+  if (GRUPPI[p]?.some(x => i.includes(' ' + x + ' '))) return true;
+  if (!p.split(' ').every(w => i.includes(' ' + w + ' '))) return false;
+  if (p === ikey('noci') && i.includes(' moscat ')) return false;
+  /* "latte di cocco" non è latte, "fecola di patate" non sono patate; "succo di limone" invece è limone */
+  const m = LESSICO.find(([x]) => i.includes(x));
+  return !m || m[0].trim().length <= p.length || !(m[0].includes(' ' + p.split(' ')[0] + ' ')) || m[1] === reparto(prod);
+};
+const spezza = t => t.split(/[,;\n]+|\s+e\s+/).map(x => x.trim().replace(/^(il|lo|la|i|gli|le|del|dello|della|dei|degli|delle|un|una|uno)\s+/i, '')).filter(x => clean(x));
+function conProdotti(ricette, prodotti) {
+  const l = ricette.map(r => ({ r, usa: prodotti.filter(p => r.ing.some(i => usa(i.n, p))) })).filter(x => x.usa.length)
+    .sort((a, b) => b.usa.length - a.usa.length || b.r.fav - a.r.fav || (a.r.ult || 0) - (b.r.ult || 0) || a.r.n.localeCompare(b.r.n, 'it'));
+  const coperti = prodotti.filter(p => l.some(x => x.usa.includes(p))), solo = l[0]?.usa.length || 0;
+  let combo = [], max = solo;
+  if (solo < coperti.length) {
+    /* bastano poche ricette per ogni gruppo di prodotti: le altre sarebbero doppioni */
+    const visti = {}, c = l.filter(x => { const k = x.usa.join('|'); return (visti[k] = (visti[k] || 0) + 1) <= 4; }).slice(0, 60), quanti = g => new Set(g.flatMap(x => x.usa)).size;
+    const prova = g => { const q = quanti(g); if (q > max) { max = q; combo = []; } if (q === max && q > solo && combo.length < 12) combo.push(g); };
+    for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) prova([c[a], c[b]]);
+    if (max < coperti.length) for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) for (let d = b + 1; d < c.length; d++) prova([c[a], c[b], c[d]]);
+    const n = Math.min(...combo.map(g => g.length)); combo = combo.filter(g => g.length === n);
+  }
+  return { piatti: l, combo, quanti: max, mancano: prodotti.filter(p => !coperti.includes(p)) };
+}
+
 /* impronta di ciò che si perderebbe: aprire una ricetta o metterla tra le preferite non conta */
 const impronta = r => { let h = 5381; for (const c of JSON.stringify([r.n, r.c, r.p, r.t, r.tag, r.passi, r.nota || '', r.ing.map(i => [i.q, i.u, i.n]), r.foto, r.diario.map(x => [x.d, x.t])])) h = (h * 33 + c.charCodeAt(0)) % 9007199254740; return h; };
 const impronte = l => Object.fromEntries(l.map(r => [r.id, impronta(r)]));

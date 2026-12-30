@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const KEY = 'ricettario';
-const APP = 9; /* uguale a VERSIONE in sw.js */
+const APP = 10; /* uguale a VERSIONE in sw.js */
 
 /* ---------- dati ---------- */
 let S, saveOk = true, salvati = false, undoState = null;
@@ -110,6 +110,17 @@ const promemoria = () => {
   return `<div class="tip" id="pc"><b>Metti al sicuro le tue ricette</b><p>Hai ${nuoveO(n)}${S.copia ? ' dall\'ultima copia' : ' e nessuna copia'}. Le ricette stanno solo su questo telefono: se lo perdi, lo cambi o cancelli l'app, spariscono.</p><p>La copia è un file con ricette, foto e diario. Tienilo in iCloud Drive o mandalo a una persona di fiducia: se serve, lo ricarichi dalle impostazioni del ricettario e ritrovi tutto.</p><div class="tipb"><button class="sec" data-a="esporta">Salva una copia</button><button data-a="rinvia">Ricordamelo tra un mese</button></div></div>`;
 };
 const proposta = (x, d, m) => x ? `<div class="idea"><button class="dish" data-a="accetta" data-d="${d}" data-m="${m}" data-id="${esc(x.r.id)}" aria-label="Metti ${esc(x.r.n)} a ${m.toLowerCase()}, ${dfmt(d, { weekday: 'long' })}">${tile(x.r)}<span><small>Idea</small><b>${esc(x.r.n)}</b><small>${esc(x.perche)}</small></span>${ic('piu')}</button>${x.altre ? `<button class="gira" data-a="altra" data-d="${d}" data-m="${m}" data-id="${esc(x.r.id)}" aria-label="Un'altra idea per ${m.toLowerCase()}, ${dfmt(d, { weekday: 'long' })}">${ic('gira')}</button>` : ''}</div>` : '';
+const CONB = `<button class="rowb" data-a="con"><span><b>Cosa faccio con…</b><small>Scrivi i prodotti da usare, vedi i piatti</small></span><span class="lnk">Prova</span></button>`;
+/* dove finirebbero i piatti: i primi pasti vuoti; i dolci si aggiungono alla prima cena senza dolce */
+const posti = l => {
+  const now = today(), h = new Date().getHours(), pasti = ['Pranzo', 'Cena'].filter(m => S.opz.pasti.includes(m)), ms = pasti.length ? pasti : S.opz.pasti, presi = new Set();
+  const tutti = weekOf(monday(now)).concat(weekOf(addDays(monday(now), 7))).filter(d => d >= now).flatMap(d => PASTI.filter(m => ms.includes(m)).map(m => [d, m])).filter(([d, m]) => d > now || h < (m === 'Cena' ? 22 : 15));
+  return l.map(r => {
+    const dolce = r.c === 'Dolci', x = tutti.find(([d, m]) => !presi.has((dolce ? 'd' : '') + d + m) && (dolce ? m === ms[ms.length - 1] && !(S.piano[d]?.[m] || []).some(e => rec(e.rid)?.c === 'Dolci') : !S.piano[d]?.[m]));
+    if (x) presi.add((dolce ? 'd' : '') + x[0] + x[1]);
+    return x ? { r, d: x[0], m: x[1] } : { r };
+  });
+};
 const V = {
   ricette() {
     const tags = [...new Set(S.ricette.flatMap(r => r.tag))].sort(), cs = PORTATE.filter(c => S.ricette.some(r => r.c === c));
@@ -117,7 +128,7 @@ const V = {
     return head('Ricette', `<label class="search">${ic('cerca')}<input id="q" type="search" placeholder="Cerca una ricetta" aria-label="Cerca una ricetta" value="${esc(U.q)}" autocomplete="off" enterkeyhint="search"></label>`,
       `<button class="hb" data-a="aiuto" aria-label="Aiuto e richieste">${ic('aiuto')}</button><button class="hb" data-a="opzioni" aria-label="Impostazioni">${ic('ingr')}</button><button class="hb yel" data-a="nuova" aria-label="Scrivi una ricetta">${ic('piu')}</button>`) +
       (isIOS && !inApp && !hideTip ? `<div class="tip"><b>Prima installa l'app</b><p>In Safari tocca Condividi, poi "Aggiungi alla schermata Home". Le ricette scritte qui nel browser non passano all'app installata.</p><button data-a="tip">Ho capito</button></div>` : promemoria()) +
-      `<div class="chips" role="group" aria-label="Filtra">${[['', 'Tutte'], ['♥', 'Preferite'], ...cs.map(c => [c, c]), ...tags.map(t => [t, cap(t)])].map(([v, t]) => `<button data-a="filtro" data-v="${esc(v)}" aria-pressed="${U.f === v}">${esc(t)}</button>`).join('')}</div><div id="list">${griglia()}</div>`;
+      `<div class="chips" role="group" aria-label="Filtra">${[['', 'Tutte'], ['♥', 'Preferite'], ...cs.map(c => [c, c]), ...tags.map(t => [t, cap(t)])].map(([v, t]) => `<button data-a="filtro" data-v="${esc(v)}" aria-pressed="${U.f === v}">${esc(t)}</button>`).join('')}</div>${S.ricette.length ? CONB : ''}<div id="list">${griglia()}</div>`;
   },
   settimana() {
     const now = today(), start = addDays(monday(now), U.week * 7), days = weekOf(start);
@@ -125,7 +136,7 @@ const V = {
     const lab = dfmt(days[0], { day: 'numeric', month: 'short' }) + ' - ' + dfmt(days[6], { day: 'numeric', month: 'short' });
     return head('Settimana', `<div class="seg" role="group" aria-label="Settimana">${['Questa', 'Prossima'].map((t, i) => `<button data-a="week" data-v="${i}" aria-pressed="${U.week === i}">${t}</button>`).join('')}</div>`,
       `<button class="hb" data-a="storico" aria-label="Settimane passate">${ic('orol')}</button>`) +
-      `<div class="wbar"><span>${lab}</span><button class="main sm" data-a="giorni">${ic('borsa')}Crea la spesa</button></div>` +
+      `<div class="wbar"><span>${lab}</span><button class="main sm" data-a="giorni">${ic('borsa')}Crea la spesa</button></div>${S.ricette.length ? CONB : ''}` +
       days.map(d => {
         const past = d < now;
         return `<section class="day${d === now ? ' now' : ''}${past ? ' past' : ''}" id="d${d}"><h2><span>${cap(dfmt(d, { weekday: 'short' }))}</span><b>${kdate(d).getDate()}</b>${d === now ? '<em>oggi</em>' : ''}</h2><div>${pastiDi(d).map(m => {
@@ -358,6 +369,30 @@ const F = {
     });
     F.ricetta(r.id, F.p); toast('Ricetta salvata');
   },
+  con() {
+    reopen = F.con; F.cq = ''; F.ci = 0;
+    open('Cosa faccio con…', `<form class="search" id="cf1">${ic('piu')}<input id="cx" placeholder="Zucchine, uova, ricotta" aria-label="Prodotti da usare" autocomplete="off" enterkeyhint="done"><button>Aggiungi</button></form><div id="cr">${F.conEsito()}</div>`);
+  },
+  conEsito() {
+    const pr = nota('prodotti', []), w = clean(F.cq), conta = new Map();
+    for (const r of S.ricette) for (const n of new Set(r.ing.filter(i => w || i.u !== 'q.b.' && !BASE.test(clean(i.n))).map(i => nudo(i.n)))) { const k = ikey(n), x = conta.get(k) || { n, q: 0 }; x.q++; conta.set(k, x); }
+    const gia = pr.map(ikey), idee = [...conta].filter(([k, x]) => !gia.includes(k) && (!w || (' ' + clean(x.n)).includes(' ' + w))).sort((a, b) => b[1].q - a[1].q).slice(0, w ? 6 : 8).map(x => x[1].n);
+    const sceltaP = idee.length ? `<div class="chips in" role="group" aria-label="Ingredienti delle tue ricette">${idee.map(n => `<button data-a="conpiu" data-v="${esc(n)}">${ic('piu')}${esc(cap(n))}</button>`).join('')}</div>` : '';
+    const scelti = pr.length ? `<div class="chips in" role="group" aria-label="Prodotti scelti">${pr.map((n, i) => `<button class="on" data-a="conmeno" data-i="${i}" aria-label="Togli ${esc(n)}">${esc(cap(n))}${ic('chiudi')}</button>`).join('')}${pr.length > 1 ? '<button class="txtb" data-a="convia">Togli tutti</button>' : ''}</div>` : '';
+    if (!pr.length || w) return scelti + (pr.length ? '' : '<p class="note">Aggiungi quello che hai da consumare. Cerco tra le ricette che hai salvato.</p>') + (idee.length ? `<h3>${w ? 'Forse cerchi' : 'Dalle tue ricette'}</h3>` : '') + sceltaP;
+    const e = conProdotti(S.ricette, pr), righe = l => esc(elenco(l.map(x => x.toLowerCase()))), n = pr.length;
+    const riga = (x, sotto) => `<button class="dish" data-a="ricetta" data-id="${esc(x.r.id)}">${tile(x.r)}<span><b>${esc(x.r.n)}</b><small>${sotto}</small></span></button>`;
+    let out = scelti;
+    if (e.mancano.length) out += `<p class="note">${e.mancano.length === n ? 'Nessuna ricetta salvata usa ' : 'Nelle tue ricette non trovo '}${righe(e.mancano)}.</p>`;
+    if (e.combo.length) {
+      const g = e.combo[F.ci % e.combo.length], ps = posti(g.map(x => x.r)); F.combo = ps;
+      out += `<section class="combo"><h3>${e.quanti === n ? 'Insieme li usano tutti' : `Insieme ne usano ${e.quanti} su ${n}`}</h3>${g.map((x, i) => riga(x, 'Usa ' + righe(x.usa) + (ps[i].d ? `<br>${cap(dfmt(ps[i].d, { weekday: 'long', day: 'numeric' }))}, ${ps[i].m.toLowerCase()}` : '<br>Nessun pasto libero'))).join('')}
+        ${ps.some(x => x.d) ? `<button class="main" data-a="concal">${ic('cal')}Metti nella settimana</button>` : ''}${e.combo.length > 1 ? `<button class="sec" data-a="conaltra">${ic('gira')}Un'altra combinazione</button>` : ''}</section>`;
+    }
+    if (e.piatti.length) out += `<h3>${n === 1 ? 'Piatti che lo usano' : e.piatti[0].usa.length === n ? 'Li usano tutti, o quasi' : 'Un piatto alla volta'}</h3>` + e.piatti.slice(0, 20).map(x => riga(x, n === 1 ? (x.r.t ? x.r.t + ' min, ' : '') + x.r.c.toLowerCase() : x.usa.length === n ? 'Li usa tutti' : 'Usa ' + righe(x.usa))).join('') + (e.piatti.length > 20 ? `<p class="note">E altri ${e.piatti.length - 20}. Aggiungi un prodotto per restringere.</p>` : '');
+    return out + (idee.length ? '<h3>Aggiungi ancora</h3>' + sceltaP : '');
+  },
+  conSegna(l) { const v = []; for (const x of l) if (!v.some(y => ikey(y) === ikey(x))) v.push(x.slice(0, 60)); segna('prodotti', v.slice(0, 12)); F.cq = ''; F.ci = 0; const i = $('#cx'); if (i) i.value = ''; $('#cr').innerHTML = F.conEsito(); if (l.length > 12) toast('Al massimo 12 prodotti.'); },
   /* scelta del piatto per un pasto (o per la spesa, se manca il giorno) */
   scegli(d, m) {
     F.d = d; F.m = m; F.p = S.opz.p; F.sq = ''; reopen = null;
@@ -445,6 +480,15 @@ const A = {
   nuova: () => { F.p = S.opz.p; U.tab === 'ricette' && U.q ? F.modifica('') : F.nuova(); }, scrivi: () => F.modifica(''), importa: () => F.importa(''),
   carica() { F.opzioni(); const e = $('.file:has(#imp)', sheet); e.scrollIntoView({ block: 'center' }); $('#imp').focus({ preventScroll: true }); }, comando: () => F.comando(), aiuto: () => F.aiuto(),
   passo(b) { const { k } = b.dataset, i = +b.dataset.i, f = nota(k, []); segna(k, f.includes(i) ? f.filter(x => x !== i) : [...f, i]); reopen(); },
+  con: () => F.con(), conpiu: b => F.conSegna([...nota('prodotti', []), b.dataset.v]),
+  conmeno: b => F.conSegna(nota('prodotti', []).filter((x, i) => i !== +b.dataset.i)), convia: () => F.conSegna([]),
+  conaltra() { F.ci++; $('#cr').innerHTML = F.conEsito(); },
+  concal() {
+    const l = F.combo.filter(x => x.d && rec(x.r.id)); if (!l.length) return; close();
+    U.week = l[0].d < addDays(monday(today()), 7) ? 0 : 1; go('settimana');
+    act(() => l.forEach(x => aggiungi(x.d, x.m, rec(x.r.id), dosi(x.r))), l.length === 1 ? '1 piatto in calendario' : l.length + ' piatti in calendario');
+    const e = $('#d' + l[0].d); if (e) scrollTo(0, e.offsetTop - $('header').offsetHeight - 8);
+  },
   timer: () => { F.torna = ''; F.timer(); }, provatimer: () => timerIphone(1),
   tempo(b) {
     const li = b.closest('li'), era = b.getAttribute('aria-expanded') === 'true';
@@ -571,6 +615,7 @@ document.addEventListener('input', e => {
   if (t.id === 'q') { U.q = t.value.trim(); $('#list').innerHTML = griglia(); }
   if (t.id === 'rq') { segna('richiesta', { t: t.value, k: nota('richiesta', { k: 0 }).k || 0 }); $('#rq-err').hidden = true; }
   if (t.id === 'dt') segna('prova', { ...prova(cuoce.id), t: t.value });
+  if (t.id === 'cx') { F.cq = t.value.trim(); $('#cr').innerHTML = F.conEsito(); }
   if (t.id === 'sq') { F.sq = t.value.trim(); $('#sl').innerHTML = F.lista(); }
   if (t.closest('#ed') || t.id === 'im') dirty = true;
 });
@@ -602,6 +647,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'ed') F.salva();
+  if (e.target.id === 'cf1') { const l = spezza($('#cx').value); if (l.length) F.conSegna([...nota('prodotti', []), ...l]); }
   if (e.target.id === 'dp') {
     const t = $('#dt').value.trim(), r = rec(cuoce.id), { e: era } = prova(r.id); if (!t) return $('#dt').focus();
     segna('prova', {}); act(() => { const x = r.diario.find(y => y.id === era); if (x) x.t = t; else r.diario.push({ id: uid(), d: today(), t }); }); document.activeElement.blur(); reopen(); toast('Diario aggiornato');
