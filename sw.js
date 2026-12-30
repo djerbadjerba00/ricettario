@@ -1,5 +1,5 @@
 /* Cambiare VERSIONE a ogni pubblicazione: è ciò che fa arrivare gli aggiornamenti. */
-const VERSIONE = 'ricettario-4';
+const VERSIONE = 'ricettario-5';
 const FILES = ['./', 'index.html', 'style.css', 'data.js', 'logic.js', 'app.js', 'manifest.webmanifest',
   'fonts/caprasimo.woff2', 'fonts/figtree.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(

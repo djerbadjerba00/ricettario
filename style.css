@@ -146,3 +146,7 @@ label.search{margin-top:10px}label.search>input{border:0;margin:0;padding:0;min-
 .lh{font-size:17px;padding:4px 16px 6px}.found+.lh{padding-top:10px}
 .sveglio{margin-top:14px;font-weight:600;color:var(--link)}
 .steps li{font-size:18px}
+.pg{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.pg .ck{width:44px;height:44px}.pg>div{padding-top:9px}.pg p{margin-top:2px}.pg .main{margin-top:10px;width:100%}.pg textarea{width:100%;margin-top:8px}
+.pg.ok b,.pg.ok p{color:var(--mute)}
+.count.in{padding:0}.chips.in{padding:2px 0 4px;flex-wrap:wrap}
+details{border-bottom:1px solid var(--line)}summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:pointer}summary::after{content:"+";margin-left:auto;font-size:24px;color:var(--link)}details[open] summary::after{content:"−"}summary::-webkit-details-marker{display:none}details p{padding-bottom:14px}

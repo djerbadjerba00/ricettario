@@ -3,6 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const KEY = 'ricettario';
+const APP = 5; /* uguale a VERSIONE in sw.js */
 
 /* ---------- dati ---------- */
 let S, saveOk = true, undoState = null;
@@ -66,6 +67,7 @@ const POLLO = '<path class="b" d="M36 66C18 50 26 22 50 18c26-4 40 20 26 38-10 1
 const disegno = r => r.c === 'Secondi' && !PESCE.test(clean([r.n, ...r.ing.map(i => i.n)].join(' '))) ? POLLO : DIS[r.c];
 const tile = r => `<svg class="tile t${PORTATE.indexOf(r.c)}" viewBox="0 0 100 100" aria-hidden="true"><path class="an" d="M0 0h20A20 20 0 0 1 0 20zM100 0v20A20 20 0 0 1 80 0zM100 100H80a20 20 0 0 1 20-20zM0 100V80a20 20 0 0 1 20 20z"/><path class="an2" d="M0 0h9A9 9 0 0 1 0 9zM100 0v9a9 9 0 0 1-9-9zM100 100h-9a9 9 0 0 1 9-9zM0 100v-9a9 9 0 0 1 9 9z"/><g transform="translate(12 12) scale(.76)">${disegno(r)}</g></svg>`;
 const I = {
+  aiuto: 'M9 9.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18.2v.1M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z', invia: 'M4 5h16v11H11l-5 4v-4H4z',
   piu: 'M12 5v14M5 12h14', meno: 'M5 12h14', chiudi: 'M6 6l12 12M18 6 6 18', cerca: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21', ingr: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 14.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   libro: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', cal: 'M4 6h16v14H4zM4 11h16M8 3v5M16 3v5', borsa: 'M5 8h14l1 12H4zM8.5 10V7a3.5 3.5 0 0 1 7 0v3', cuore: 'M12 20C5 15 3 11.5 3 8.500A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.500c0 3-2 6.5-9 11.500z', ok: 'M5 12.500l5 5L20 7', cond: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8', orol: 'M4 12a8 8 0 1 0 3-6M4 4v4h4M12 8v5l3 2', cest: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13'
 };
@@ -100,7 +102,7 @@ const V = {
     const tags = [...new Set(S.ricette.flatMap(r => r.tag))].sort(), cs = PORTATE.filter(c => S.ricette.some(r => r.c === c));
     if (U.f && U.f !== '♥' && !cs.includes(U.f) && !tags.includes(U.f)) U.f = '';
     return head('Ricette', `<label class="search">${ic('cerca')}<input id="q" type="search" placeholder="Cerca una ricetta" aria-label="Cerca una ricetta" value="${esc(U.q)}" autocomplete="off" enterkeyhint="search"></label>`,
-      `<button class="hb" data-a="opzioni" aria-label="Impostazioni">${ic('ingr')}</button><button class="hb yel" data-a="nuova" aria-label="Scrivi una ricetta">${ic('piu')}</button>`) +
+      `<button class="hb" data-a="aiuto" aria-label="Aiuto e richieste">${ic('aiuto')}</button><button class="hb" data-a="opzioni" aria-label="Impostazioni">${ic('ingr')}</button><button class="hb yel" data-a="nuova" aria-label="Scrivi una ricetta">${ic('piu')}</button>`) +
       (isIOS && !inApp && !hideTip ? `<div class="tip"><b>Prima installa l'app</b><p>In Safari tocca Condividi, poi "Aggiungi alla schermata Home". Le ricette scritte qui nel browser non passano all'app installata.</p><button data-a="tip">Ho capito</button></div>` : '') +
       `<div class="chips" role="group" aria-label="Filtra">${[['', 'Tutte'], ['♥', 'Preferite'], ...cs.map(c => [c, c]), ...tags.map(t => [t, cap(t)])].map(([v, t]) => `<button data-a="filtro" data-v="${esc(v)}" aria-pressed="${U.f === v}">${esc(t)}</button>`).join('')}</div><div id="list">${griglia()}</div>`;
   },
@@ -194,6 +196,24 @@ const toast = (m, undo) => {
   t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, undo ? 6000 : 4000);
 };
 
+/* appunti che non fanno parte delle ricette: bozza della richiesta e passaggi fatti */
+const nota = (k, v) => { try { const x = JSON.parse(localStorage.getItem(KEY + '-' + k)); return x && Array.isArray(x) === Array.isArray(v) ? x : v; } catch (e) { return v; } };
+const segna = (k, v) => { try { localStorage.setItem(KEY + '-' + k, JSON.stringify(v)); } catch (e) { /* facoltativo */ } };
+const TIPI = ['Qualcosa non va', 'Vorrei una novità', 'Ho una domanda'];
+const PASSI = [
+  ['Consenti gli script', 'Apri Impostazioni di iPhone, cerca "Comandi Rapidi", tocca Avanzate e attiva "Consenti esecuzione di script".'],
+  ['Crea il comando', 'Apri l\'app Comandi Rapidi e tocca +. Cerca l\'azione "Esegui JavaScript sulla pagina web" e aggiungila.'],
+  ['Incolla il codice', 'Copia il codice da qui. In Comandi Rapidi cancella il testo di esempio dentro l\'azione e incolla.'],
+  ['Aggiungi la copia', 'Sotto, aggiungi una seconda azione: "Copia negli appunti".'],
+  ['Mostralo in Safari', 'Apri i dettagli del comando e attiva "Mostra in Condivisione". Tra i tipi lascia solo "Pagine web Safari".'],
+  ['Dagli un nome', 'Chiamalo "Copia ricetta" e tocca Fine.'],
+  ['Provalo', 'Apri una ricetta in Safari, tocca Condividi e poi "Copia ricetta". Se chiede il permesso di leggere la pagina, consenti.']
+];
+const richiesta = () => {
+  const t = $('#rq').value.trim();
+  if (!t) { const e = $('#rq-err'); e.textContent = 'Scrivi prima la tua richiesta.'; e.hidden = false; $('#rq').focus(); return ''; }
+  return `Ricettario: ${TIPI[nota('richiesta', { k: 0 }).k] || TIPI[0]}\n\n${t}\n\n(versione ${APP})`;
+};
 const F = {
   ricetta(id, p) {
     const r = rec(id); if (!r) return close();
@@ -216,10 +236,25 @@ const F = {
       <h3>Senza lettura automatica</h3><p class="note">Copia dalla pagina il testo dal titolo alla fine della preparazione e incollalo qui.</p><label>Testo della ricetta<textarea id="im" rows="7" placeholder="Pasta alla Norma&#10;Ingredienti per 4 persone&#10;Rigatoni 320 g&#10;Preparazione&#10;Lava le melanzane…"></textarea></label><button class="sec" data-a="leggiric">Compila la ricetta</button>`);
   },
   comando() {
-    reopen = null;
-    open('Lettura automatica', `<p class="note">Si prepara una volta sola, sull'iPhone, con l'app Comandi Rapidi di Apple.</p><button class="main" data-a="copiascript">Copia il codice</button><p class="err" id="cs-err" role="alert" hidden></p><textarea id="cs" rows="4" readonly hidden aria-label="Codice da copiare">${esc(SCRIPT)}</textarea>
-      <ol class="steps"><li>In Impostazioni cerca "Comandi Rapidi", apri Avanzate e attiva <b>Consenti esecuzione di script</b>.</li><li>Apri Comandi Rapidi e tocca + per crearne uno nuovo.</li><li>Cerca e aggiungi l'azione <b>Esegui JavaScript sulla pagina web</b>. Cancella il testo di esempio e incolla il codice.</li><li>Aggiungi sotto l'azione <b>Copia negli appunti</b>.</li><li>Apri i dettagli del comando, attiva <b>Mostra in Condivisione</b> e tra i tipi lascia solo <b>Pagine web Safari</b>.</li><li>Chiamalo "Copia ricetta" e tocca Fine.</li></ol>
-      <h3>Come si usa</h3><p>In Safari apri la ricetta, tocca Condividi e poi "Copia ricetta". La prima volta consenti l'accesso alla pagina. Torna qui e tocca "Incolla la ricetta copiata".</p><p class="note">Legge solo la pagina che hai aperto tu, una ricetta alla volta. Usala per il tuo ricettario personale: i testi restano dei siti che li pubblicano.</p>`);
+    reopen = F.comando;
+    const f = nota('guida', []), n = PASSI.filter((x, i) => f.includes(i)).length;
+    open('Lettura automatica', `<p class="note">Si prepara una volta sola, con l'app Comandi Rapidi di Apple. Spunta ogni passaggio quando l'hai fatto: se cambi app, qui ritrovi il punto.</p><p class="count in" aria-live="polite">${n === PASSI.length ? 'Preparazione completata' : `${n} di ${PASSI.length} fatti`}</p>
+      ${PASSI.map(([t, d], i) => `<div class="pg${f.includes(i) ? ' ok' : ''}"><button class="ck" role="checkbox" aria-checked="${f.includes(i)}" aria-label="${t}" data-a="passo" data-i="${i}">${ic('ok')}</button><div><b>${i + 1}. ${t}</b><p>${d}</p>${i === 2 ? `<button class="main" data-a="copiascript">Copia il codice</button><p class="err" id="cs-err" role="alert" hidden></p><textarea id="cs" rows="4" readonly hidden aria-label="Codice da copiare">${esc(SCRIPT)}</textarea>` : ''}</div></div>`).join('')}
+      <h3>Ogni volta che trovi una ricetta</h3><p>In Safari tocca Condividi e poi "Copia ricetta". Torna qui, tocca + e "Importa da un sito", poi "Incolla la ricetta copiata".</p><button class="sec" data-a="importa">Incolla una ricetta adesso</button><button class="sec" data-a="aiuto">Non riesco, chiedo aiuto</button>
+      <p class="note">Legge solo la pagina che hai aperto tu. Usala per il tuo ricettario personale: i testi restano dei siti che li pubblicano.</p>`);
+  },
+  /* la richiesta parte da WhatsApp o da Condividi: l'app non contiene recapiti e non invia nulla da sola */
+  aiuto() {
+    reopen = null; const b = nota('richiesta', { t: '', k: 0 });
+    open('Aiuto e richieste', `<h3>Manda una richiesta</h3><p class="note">Scrivi cosa non va o cosa vorresti. Poi scegli la chat di chi ti ha dato l'app.</p>
+      <div class="chips in" role="group" aria-label="Tipo di richiesta">${TIPI.map((t, i) => `<button data-a="tipo" data-i="${i}" aria-pressed="${b.k === i}">${t}</button>`).join('')}</div>
+      <label>La tua richiesta<textarea id="rq" rows="5" placeholder="Per esempio: vorrei aggiungere le foto ai dolci">${esc(b.t)}</textarea></label><p class="err" id="rq-err" role="alert" hidden></p>
+      <button class="main" data-a="whatsapp">${ic('invia')}Scrivi su WhatsApp</button><button class="sec" data-a="altrimenti">${ic('cond')}Condividi in un altro modo</button>
+      <p class="note">Il messaggio parte solo quando premi Invia nella chat. Contiene il testo che hai scritto e la versione dell'app, nient'altro.</p>
+      <h3>Guide</h3><button class="opt" data-a="comando">${ic('libro')}<span><b>Leggere le ricette dai siti</b><small>${nota('guida', []).length ? 'Riprendi la preparazione' : 'GialloZafferano e altri, si prepara una volta'}</small></span></button>
+      <details><summary>Mettere l'app nella schermata Home</summary><p>In Safari tocca i tre puntini, Condividi e "Aggiungi alla schermata Home". Lascia attivo "Apri come app web", poi usa sempre l'app dalla sua icona.</p></details>
+      <details><summary>Caricare un file di ricette</summary><p>Salva il file ricevuto in File. Nell'app apri Impostazioni, tocca "Carica un file di ricette", scegli il file e poi "Aggiungi alle mie ricette".</p></details>
+      <details><summary>Non perdere le ricette</summary><p>Le ricette sono solo su questo telefono. In Impostazioni tocca "Salva una copia" ogni tanto, e sempre prima di cambiare telefono o rimuovere l'app.</p></details><p class="note">Versione ${APP}</p>`);
   },
   modifica(id, bozza) {
     const r = rec(id) || bozza || { n: U.tab === 'ricette' ? U.q : '', c: 'Primi', p: S.opz.p, t: '', tag: [], ing: [], passi: [] };
@@ -323,7 +358,17 @@ const A = {
   filtro(b) { U.f = b.dataset.v; const x = $('.chips').scrollLeft; draw(); $('.chips').scrollLeft = x; },
   week(b) { U.week = +b.dataset.v; go('settimana'); },
   nuova: () => { F.p = S.opz.p; U.tab === 'ricette' && U.q ? F.modifica('') : F.nuova(); }, scrivi: () => F.modifica(''), importa: () => F.importa(''),
-  comando: () => F.comando(),
+  comando: () => F.comando(), aiuto: () => F.aiuto(),
+  passo(b) { const i = +b.dataset.i, f = nota('guida', []); segna('guida', f.includes(i) ? f.filter(x => x !== i) : [...f, i]); F.comando(); },
+  tipo(b) { segna('richiesta', { t: $('#rq').value, k: +b.dataset.i }); document.querySelectorAll('[data-a=tipo]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
+  whatsapp() {
+    const t = richiesta(); if (!t) return;
+    const a = document.createElement('a'); a.href = 'https://wa.me/?text=' + encodeURIComponent(t); a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.append(a); a.click(); a.remove();
+  },
+  async altrimenti() {
+    const t = richiesta(); if (!t) return;
+    const r = await invia(null, t); if (r === 'copia') toast('Richiesta copiata: incollala in una chat'); if (r === 'no') toast('Questo browser non permette di condividere.');
+  },
   leggiric(b, t = $('#im').value) {
     const o = leggiIncollato(t), e = $('#im-err');
     if (!o.ing.length && !o.passi.length) { e.textContent = t.trim() ? 'Nel testo copiato non trovo una ricetta. Copiala di nuovo dalla pagina e riprova.' : 'Non c\'è ancora nulla da leggere: copia prima la ricetta.'; e.hidden = false; e.scrollIntoView({ block: 'center' }); return; }
@@ -408,6 +453,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { U.q = t.value.trim(); $('#list').innerHTML = griglia(); }
+  if (t.id === 'rq') { segna('richiesta', { t: t.value, k: nota('richiesta', { k: 0 }).k || 0 }); $('#rq-err').hidden = true; }
   if (t.id === 'sq') { F.sq = t.value.trim(); $('#sl').innerHTML = F.lista(); }
   if (t.closest('#ed') || t.id === 'im') dirty = true;
 });
